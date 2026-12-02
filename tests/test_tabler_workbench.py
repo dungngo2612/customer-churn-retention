@@ -1,0 +1,204 @@
+"""Exercise the new presentation boundary with isolated data and databases."""
+import io
+import sys
+import uuid
+from pathlib import Path
+
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from churn_retention.entrypoints.tabler.app import create_app
+from churn_retention.entrypoints.tabler.service import Scenario, Workbench
+from churn_retention.modules.campaigns import use_cases as campaigns
+
+
+@pytest.fixture
+def bench(tmp_path):
+    rows = [dict(customerID=f'C[{i:02}]', gender='Female', SeniorCitizen=0,
+                 Partner='No', Dependents='No', tenure=12, PhoneService='Yes',
+                 MultipleLines='No', InternetService='DSL', OnlineSecurity='No',
+                 OnlineBackup='No', DeviceProtection='No', TechSupport='No',
+                 StreamingTV='No', StreamingMovies='No', Contract='Month-to-month',
+                 PaperlessBilling='Yes', PaymentMethod='Electronic check',
+                 MonthlyCharges=70., TotalCharges=840., Churn='No') for i in range(23)]
+    customers = pd.DataFrame(rows)
+    predictions = pd.DataFrame({'customer_id': customers.customerID, 'churn_prob': .8})
+    return Workbench(root=tmp_path, customers=customers, predictions=predictions)
+
+
+@pytest.fixture
+def client(bench):
+    return TestClient(create_app(bench))
+
+
+def test_financial_identities_and_scope(bench):
+    overview = bench.overview()
+    t = overview['unrestricted']
+    # Independent hand calculation, rather than calling the production formula again.
+    assert t['eligible'] == 23 and t['selected'] == 23
+    assert t['cost'] == pytest.approx(23 * (3 + .4 * 40))
+    assert t['benefit'] == pytest.approx(23 * (.8 * .4 * .5 * 70 * 12 * .5))
+    assert t['net'] == pytest.approx(t['benefit'] - t['cost'])
+    assert t['roi'] == pytest.approx(t['net'] / t['cost'])
+    flow = overview['cashflow']
+    assert flow['contact'] + flow['offers'] == pytest.approx(t['cost'])
+    s = Scenario(budget=9)
+    b = bench.update_scenario(s)['budgeted']
+    assert b['cost'] <= 9 and b['selected'] == 1
+    assert bench.overview()['unrestricted'] == t
+
+
+def test_pagination_search_and_export_full_filter(client):
+    one = client.get('/api/customers').json()
+    two = client.get('/api/customers?page=2').json()
+    last = client.get('/api/customers?page=999').json()
+    assert len(one['items']) == 10 and len(two['items']) == 10
+    assert one['total'] == 23 and last['page'] == 3 and len(last['items']) == 3
+    assert {r['customerID'] for r in one['items']}.isdisjoint(r['customerID'] for r in two['items'])
+    assert client.get('/api/customers?search=%5B').json()['total'] == 23  # literal [, not regex
+    assert client.get('/api/customers?search=missing').json()['total'] == 0
+    csv = client.get('/api/customers/export')
+    assert csv.content.startswith(b'\xef\xbb\xbf')
+    assert len(pd.read_csv(io.BytesIO(csv.content))) == 23
+
+
+def test_eligibility_and_zero_budget(client, bench):
+    bench.customers.loc[0, 'Churn'] = 'Yes'
+    bench.customers.loc[1, 'tenure'] = 0
+    assert client.get('/api/overview').json()['unrestricted']['eligible'] == 21
+    body = Scenario(budget=0).model_dump()
+    d = client.post('/api/scenario', json=body).json()['budgeted']
+    assert d['selected'] == 0 and d['cost'] == 0 and d['roi'] is None
+
+
+def test_empty_eligible_cohort(client, bench):
+    bench.customers['Churn'] = 'Yes'
+    r = client.get('/api/overview')
+    assert r.status_code == 200 and r.json()['budgeted']['selected'] == 0
+    assert client.get('/api/customers').json()['items'] == []
+
+
+def test_free_action_roi_is_undefined(client):
+    scenario = Scenario(budget=0).model_dump()
+    scenario['actions'][2].update(contact_cost=0, offer_cost=0)
+    d = client.post('/api/scenario', json=scenario).json()['budgeted']
+    assert d['cost'] == 0 and d['net'] > 0 and d['roi'] is None
+
+
+def test_campaign_reads_are_pure_and_save_is_idempotent(client):
+    o = client.get('/api/overview').json()
+    request = {'name':'', 'request_id':str(uuid.uuid4()), 'version':o['version']}
+    a = client.post('/api/campaigns', json=request)
+    assert a.status_code == 200
+    campaign = a.json()
+    assert '15.000 USD' in campaign['name']
+    assert client.post('/api/campaigns', json=request).json()['id'] == campaign['id']
+    assert len(client.get('/api/campaigns').json()) == 1
+    assert client.get('/api/campaigns/' + campaign['id']).json()['status'] == 'SIMULATED'
+    assert client.get('/api/campaigns').json()[0]['status'] == 'SIMULATED'
+    download = client.post('/api/campaigns/' + campaign['id'] + '/export')
+    assert download.status_code == 200 and len(pd.read_csv(io.BytesIO(download.content))) == 23
+    assert client.get('/api/campaigns').json()[0]['status'] == 'EXPORTED'
+
+
+def test_stale_save_rejected_and_snapshot_preserved(client):
+    before = client.get('/api/overview').json()
+    request = {'name':'Bản cũ','request_id':str(uuid.uuid4()),'version':before['version']}
+    saved = client.post('/api/campaigns', json=request).json()
+    changed = Scenario(budget=9).model_dump()
+    new = client.post('/api/scenario', json=changed).json()
+    assert new['version'] != before['version']
+    assert client.post('/api/campaigns', json={**request,'request_id':str(uuid.uuid4())}).status_code == 422
+    original = client.get('/api/campaigns/' + saved['id']).json()
+    assert original['budget'] == 15000 and original['total'] == 23
+
+
+@pytest.mark.parametrize('field,value', [('budget',-1),('margin',0),('margin',2),('margin','NaN'),('horizon_months',1.5)])
+def test_invalid_scenario_leaves_current_state(client,field,value):
+    original = client.get('/api/overview').json()
+    body = Scenario().model_dump()
+    body[field] = value
+    assert client.post('/api/scenario', json=body).status_code == 422
+    assert client.get('/api/overview').json()['version'] == original['version']
+
+
+def test_invalid_action_codes_rejected_before_mutation(client):
+    body = Scenario().model_dump()
+    body['actions'][1]['code'] = 'A1'
+    assert client.post('/api/scenario', json=body).status_code == 422
+    assert client.get('/api/overview').json()['scenario'] == Scenario().model_dump()
+
+
+def test_bad_upload_does_not_replace_data(client):
+    before = client.get('/api/overview').json()
+    r = client.post('/api/dataset', files={'file':('bad.csv', b'customerID,tenure\nABC,12\n','text/csv')})
+    assert r.status_code == 422
+    assert client.get('/api/overview').json()['version'] == before['version']
+
+
+def test_valid_upload_persists_and_recomputes(client, bench):
+    class Predictor:
+        def predict_batch(self, features, customer_ids):
+            return [.1] * len(customer_ids)
+    bench.predictor = Predictor()
+    before = bench.overview()
+    frame = bench.customers.iloc[:2].copy()
+    response = client.post('/api/dataset', files={'file':('mới.csv', frame.to_csv(index=False).encode(), 'text/csv')})
+    assert response.status_code == 200
+    after = response.json()
+    assert after['rows'] == 2 and after['version'] != before['version']
+    assert after['dataset'] == 'mới.csv' and after['unrestricted']['eligible'] == 2
+    assert Workbench(root=bench.root).dataset_name == 'mới.csv'
+
+
+def test_report_is_scoped_and_does_not_approve(client):
+    client.post('/api/scenario', json=Scenario(budget=0).model_dump())
+    response = client.get('/api/report?scope=budgeted')
+    assert response.status_code == 200
+    text = response.content.decode('utf-8-sig')
+    assert 'Trong ngân sách' in text and 'Không xác định' in text
+    assert 'Được đề xuất can thiệp: 0 khách' in text
+    assert client.get('/api/campaigns').json() == []
+
+
+def test_malformed_charges_not_silently_zeroed(bench):
+    frame = bench.customers.iloc[:1].copy()
+    frame['TotalCharges'] = 'sai số'
+    with pytest.raises(ValueError):
+        bench.read_csv(frame.to_csv(index=False).encode())
+    frame['TotalCharges'] = ' '
+    with pytest.raises(ValueError):
+        bench.read_csv(frame.to_csv(index=False).encode())
+    frame['tenure'] = 0
+    assert bench.read_csv(frame.to_csv(index=False).encode()).TotalCharges.iloc[0] == 0
+
+
+def test_detail_action_options_and_approval_version(client):
+    d = client.get('/api/customers/C%5B00%5D').json()
+    assert d['recommendation']['action_code'] == 'A3'
+    assert len(d['options']) == 4 and d['advisory']['call_script']
+    assert client.post('/api/customers/C%5B00%5D/approve', json={'version':'old'}).status_code == 422
+    assert client.post('/api/customers/C%5B00%5D/approve', json={'version':d['version']}).status_code == 200
+
+
+def test_scenario_persists_and_prepared_csv_does_not_export(bench):
+    o = bench.update_scenario(Scenario(budget=16000, horizon_months=24))
+    restored = Workbench(root=bench.root)
+    assert restored.scenario.budget == 16000 and restored.scenario.horizon_months == 24
+    saved = bench.save_campaign('',str(uuid.uuid4()),o['version'])
+    assert '16.000 USD' in saved['name']
+    campaigns.export_campaign_csv(saved['id'], repository=bench.repo(), mark_exported=False)
+    assert campaigns.get_campaign(saved['id'],bench.repo()).status.value == 'SIMULATED'
+
+
+def test_api_boundaries_and_local_assets(client):
+    assert client.get('/').status_code == 200
+    assert client.get('/api/customers?action=garbage').status_code == 422
+    assert client.get('/api/campaigns/missing').status_code == 404
+    assert client.post('/api/scenario', json=Scenario().model_dump(),headers={'Origin':'https://outside.invalid'}).status_code == 403
+    html = client.get('/').text
+    assert 'lang="vi"' in html and 'https://' not in html
+    for path in ('app.js','ocean.css','fonts/Inter.ttf','vendor/tabler/dist/css/tabler.min.css','vendor/plotly/plotly.min.js'):
+        assert client.get('/assets/'+path).status_code == 200

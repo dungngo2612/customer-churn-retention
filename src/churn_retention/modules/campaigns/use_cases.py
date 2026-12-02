@@ -122,6 +122,8 @@ def export_campaign_csv(
     campaign_id: str,
     only_interventions: bool = True,
     repository: Optional[CampaignRepository] = None,
+    *,
+    mark_exported: bool = True,
 ) -> str:
     """Xuất danh sách khách hàng được chọn can thiệp ra định dạng CSV và chuyển trạng thái sang EXPORTED.
 
@@ -144,8 +146,9 @@ def export_campaign_csv(
     df.to_csv(csv_buffer, index=False, encoding="utf-8")
     csv_content = csv_buffer.getvalue()
 
-    # Cập nhật trạng thái chiến dịch sang EXPORTED
-    updated_campaign = campaign.with_status(CampaignStatus.EXPORTED)
-    repo.save(updated_campaign)
+    # Preparing a download must be read-only. Mark only on an explicit export action.
+    if mark_exported:
+        updated_campaign = campaign.with_status(CampaignStatus.EXPORTED)
+        repo.save(updated_campaign)
 
     return csv_content

@@ -1,6 +1,6 @@
 """Streamlit Dashboard for Customer Retention & Economic Optimization (Person 3).
 
-Design System: UI/UX Pro Max (Data-Dense Enterprise Dashboard — Stripe / Linear Minimalist Aesthetic)
+Presentation: original Frappe Books inspired layout, local Vietnamese font
 Chạy dashboard bằng lệnh:
     streamlit run src/churn_retention/dashboard/app.py
 """
@@ -51,7 +51,8 @@ from churn_retention.modules.campaigns import (
 
 # Cấu hình giao diện Streamlit
 st.set_page_config(
-    page_title="Retention Decision Support System | Telecom Analytics",
+    page_title="Giữ chân khách hàng",
+    page_icon=":material/analytics:",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -66,530 +67,12 @@ SVG_CLOCK = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" view
 SVG_CHECK = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>'
 SVG_LAYERS = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>'
 
-# --- DESIGN SYSTEM CSS (STRIPE DESIGN.MD + UI/UX PRO MAX DATA-DENSE) ---
-st.markdown(
-    """
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&display=swap');
-
-    :root {
-        --stripe-primary: #533afd;
-        --stripe-primary-deep: #4434d4;
-        --stripe-primary-press: #2e2b8c;
-        --stripe-primary-soft: #665efd;
-        --stripe-primary-subdued: #eef0ff;
-        --stripe-dark-900: #1c1e54;
-        --stripe-ink: #0d253d;
-        --stripe-ink-secondary: #273951;
-        --stripe-ink-mute: #64748d;
-        --stripe-canvas: #ffffff;
-        --stripe-canvas-soft: #f6f9fc;
-        --stripe-hairline: #e3e8ee;
-        --stripe-ruby: #ea2261;
-        --stripe-emerald: #059669;
-        --stripe-amber: #d97706;
-    }
-
-    html, body, [class*="css"] {
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-        color: var(--stripe-ink);
-        font-feature-settings: "ss01" on, "cv01" on;
-        background-color: var(--stripe-canvas-soft);
-    }
-
-    .stApp {
-        background-color: #f6f9fc !important;
-    }
-
-    header[data-testid="stHeader"] {
-        background: transparent !important;
-        height: 1.75rem !important;
-    }
-
-    .block-container,
-    [data-testid="stMainBlockContainer"] {
-        padding-top: 0.35rem !important;
-        padding-bottom: 2.2rem !important;
-        max-width: 96% !important;
-    }
-
-    /* --- STRIPE SIGNATURE ATMOSPHERIC MESH + DARK CONSOLE HERO HEADER (COMPACT & ELEVATED) --- */
-    .exec-header {
-        background: linear-gradient(135deg, #0d253d 0%, #1c1e54 68%, #2e2b8c 100%);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 14px;
-        padding: 15px 22px;
-        margin-bottom: 14px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        flex-wrap: nowrap;
-        gap: 16px;
-        box-shadow: rgba(0, 55, 112, 0.14) 0px 6px 18px, rgba(0, 55, 112, 0.06) 0px 2px 4px;
-        position: relative;
-        overflow: hidden;
-    }
-    .exec-header::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 4px;
-        background: linear-gradient(90deg, #533afd 0%, #665efd 32%, #ea2261 68%, #f96bee 100%);
-    }
-    .exec-header::after {
-        content: "";
-        position: absolute;
-        top: -80px;
-        right: -60px;
-        width: 280px;
-        height: 280px;
-        background: radial-gradient(circle, rgba(83, 58, 253, 0.28) 0%, rgba(234, 34, 97, 0.12) 45%, transparent 70%);
-        pointer-events: none;
-    }
-    .exec-header-left {
-        flex: 1;
-        min-width: 0;
-        position: relative;
-        z-index: 1;
-    }
-    .exec-eyebrow {
-        font-size: 0.66rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.1em;
-        color: #b9b9f9;
-        margin-bottom: 3px;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-    }
-    .exec-title {
-        font-size: 1.32rem;
-        font-weight: 700;
-        color: #ffffff;
-        letter-spacing: -0.025em;
-        margin-bottom: 3px;
-        line-height: 1.2;
-    }
-    .exec-subtitle {
-        font-size: 0.82rem;
-        color: rgba(255, 255, 255, 0.78);
-        line-height: 1.4;
-        font-weight: 400;
-    }
-    .exec-meta-group {
-        display: flex;
-        gap: 7px;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        align-items: center;
-        position: relative;
-        z-index: 1;
-        flex-shrink: 0;
-    }
-    .meta-chip {
-        background: rgba(255, 255, 255, 0.09);
-        border: 1px solid rgba(255, 255, 255, 0.18);
-        border-radius: 9999px;
-        padding: 6px 13px;
-        font-size: 0.76rem;
-        font-weight: 500;
-        color: #f6f9fc;
-        font-family: 'Fira Code', monospace;
-        font-feature-settings: "tnum" on;
-        backdrop-filter: blur(8px);
-    }
-    .meta-chip-active {
-        background: rgba(5, 150, 105, 0.22);
-        border: 1px solid rgba(167, 243, 208, 0.45);
-        color: #6ee7b7;
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        font-weight: 600;
-    }
-
-    /* --- STRIPE BENTO KPI GRID WITH MICRO-PROGRESS BARS --- */
-    .kpi-grid {
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        gap: 16px;
-        margin-bottom: 20px;
-    }
-    .modern-card {
-        background: var(--stripe-canvas);
-        border: 1px solid var(--stripe-hairline);
-        border-radius: 12px;
-        padding: 18px 20px;
-        box-shadow: rgba(0, 55, 112, 0.06) 0px 1px 3px;
-        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
-        position: relative;
-        overflow: hidden;
-    }
-    .modern-card:hover {
-        border-color: #a8c3de;
-        box-shadow: rgba(0, 55, 112, 0.08) 0px 8px 24px, rgba(0, 55, 112, 0.04) 0px 2px 6px;
-        transform: translateY(-1px);
-    }
-    .modern-card::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 3px;
-    }
-    .card-accent-blue::before { background: #533afd; }
-    .card-accent-indigo::before { background: #4434d4; }
-    .card-accent-amber::before { background: #d97706; }
-    .card-accent-emerald::before { background: #059669; }
-    .card-accent-ruby::before { background: #ea2261; }
-
-    .card-label {
-        font-size: 0.7rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: var(--stripe-ink-mute);
-        margin-bottom: 8px;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        white-space: nowrap;
-        gap: 6px;
-    }
-    .card-icon-wrap {
-        width: 30px;
-        height: 30px;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-    .card-value {
-        font-family: 'Fira Code', monospace;
-        font-size: 1.68rem;
-        font-weight: 700;
-        color: var(--stripe-ink);
-        line-height: 1.15;
-        letter-spacing: -0.04em;
-        margin-bottom: 8px;
-        font-variant-numeric: tabular-nums;
-        font-feature-settings: "tnum" on;
-        white-space: nowrap;
-    }
-    .kpi-progress-track {
-        width: 100%;
-        height: 5px;
-        background: #edf2f7;
-        border-radius: 9999px;
-        overflow: hidden;
-        margin-bottom: 8px;
-    }
-    .kpi-progress-fill {
-        height: 100%;
-        border-radius: 9999px;
-        transition: width 0.3s ease;
-    }
-    .card-footer {
-        font-size: 0.78rem;
-        color: var(--stripe-ink-mute);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 6px;
-    }
-
-    /* --- STRIPE PILL BADGES ({rounded.pill}: 9999px) --- */
-    .badge-emerald {
-        background: #ecfdf5;
-        color: #047857;
-        border: 1px solid #a7f3d0;
-        padding: 2px 9px;
-        border-radius: 9999px;
-        font-weight: 600;
-        font-size: 0.72rem;
-        font-family: 'Fira Code', monospace;
-        font-feature-settings: "tnum" on;
-        display: inline-block;
-        max-width: 100%;
-        white-space: normal;
-        overflow-wrap: break-word;
-    }
-    .badge-indigo {
-        background: #eef0ff;
-        color: #4434d4;
-        border: 1px solid #c7d2fe;
-        padding: 2px 9px;
-        border-radius: 9999px;
-        font-weight: 600;
-        font-size: 0.72rem;
-        font-family: 'Fira Code', monospace;
-        font-feature-settings: "tnum" on;
-        display: inline-block;
-        max-width: 100%;
-        white-space: normal;
-        overflow-wrap: break-word;
-    }
-    .badge-rose {
-        background: #fff1f2;
-        color: #be123c;
-        border: 1px solid #fecdd3;
-        padding: 2px 9px;
-        border-radius: 9999px;
-        font-weight: 600;
-        font-size: 0.72rem;
-        display: inline-block;
-        max-width: 100%;
-        white-space: normal;
-        overflow-wrap: break-word;
-    }
-    .badge-amber {
-        background: #fffbeb;
-        color: #b45309;
-        border: 1px solid #fde68a;
-        padding: 2px 9px;
-        border-radius: 9999px;
-        font-weight: 600;
-        font-size: 0.72rem;
-        display: inline-block;
-        max-width: 100%;
-        white-space: normal;
-        overflow-wrap: break-word;
-    }
-    .badge-slate {
-        background: #f1f5f9;
-        color: #475569;
-        border: 1px solid #cbd5e1;
-        padding: 2px 9px;
-        border-radius: 9999px;
-        font-weight: 600;
-        font-size: 0.72rem;
-        display: inline-block;
-        max-width: 100%;
-        white-space: normal;
-        overflow-wrap: break-word;
-    }
-
-    /* --- NATIVE BORDERED CONTAINERS AS STRIPE LEVEL-1 ELEVATION CARDS --- */
-    [data-testid="stVerticalBlockBorderWrapper"] {
-        background-color: #ffffff !important;
-        border: 1px solid #e3e8ee !important;
-        border-radius: 12px !important;
-        padding: 18px 22px !important;
-        box-shadow: rgba(0, 55, 112, 0.06) 0px 1px 3px !important;
-        margin-bottom: 14px !important;
-    }
-
-    .panel-title {
-        font-size: 0.95rem;
-        font-weight: 600;
-        color: #0d253d;
-        margin-bottom: 12px;
-        padding-bottom: 9px;
-        border-bottom: 1px solid #e3e8ee;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 8px;
-        letter-spacing: -0.015em;
-    }
-    .panel-tag {
-        font-size: 0.66rem;
-        font-weight: 600;
-        color: #4434d4;
-        background: #eef0ff;
-        border: 1px solid #d8dcfb;
-        padding: 2px 9px;
-        border-radius: 9999px;
-        font-family: 'Fira Code', monospace;
-        letter-spacing: 0.04em;
-    }
-
-    /* --- CUSTOM STRIPE SAAS HTML TABLES (REPLACING GRAY ST.DATAFRAME) --- */
-    .stripe-table-wrap {
-        width: 100%;
-        overflow-x: auto;
-        border: 1px solid #e3e8ee;
-        border-radius: 10px;
-        background: #ffffff;
-        margin-top: 6px;
-        margin-bottom: 10px;
-    }
-    .stripe-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.82rem;
-        color: #0d253d;
-    }
-    .stripe-table thead tr {
-        background: #f6f9fc;
-        border-bottom: 1px solid #e3e8ee;
-    }
-    .stripe-table th {
-        padding: 10px 12px;
-        font-size: 0.68rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: #64748d;
-        text-align: left;
-        white-space: nowrap;
-    }
-    .stripe-table th.num, .stripe-table td.num {
-        text-align: right;
-        font-family: 'Fira Code', monospace;
-        font-variant-numeric: tabular-nums;
-        font-feature-settings: "tnum" on;
-    }
-    .stripe-table tbody tr {
-        border-bottom: 1px solid #eef2f6;
-        transition: background-color 0.12s ease;
-    }
-    .stripe-table tbody tr:last-child {
-        border-bottom: none;
-    }
-    .stripe-table tbody tr:hover {
-        background-color: #f8fafd;
-    }
-    .stripe-table tbody tr.optimal-row {
-        background-color: #f0fdf4;
-    }
-    .stripe-table td {
-        padding: 9px 12px;
-        vertical-align: middle;
-        white-space: nowrap;
-    }
-    .cust-id-chip {
-        font-family: 'Fira Code', monospace;
-        font-weight: 600;
-        font-size: 0.78rem;
-        color: #0d253d;
-        background: #f6f9fc;
-        border: 1px solid #e3e8ee;
-        padding: 2px 7px;
-        border-radius: 5px;
-    }
-    .risk-cell-wrap {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        min-width: 115px;
-    }
-    .risk-bar-bg {
-        flex: 1;
-        height: 6px;
-        background: #edf2f7;
-        border-radius: 9999px;
-        overflow: hidden;
-        min-width: 52px;
-    }
-    .risk-bar-fill {
-        height: 100%;
-        border-radius: 9999px;
-    }
-
-    /* --- CUSTOMER 360 IDENTITY CARD & DECISION TICKET --- */
-    .profile-box {
-        background: #f6f9fc;
-        border: 1px solid #e3e8ee;
-        border-radius: 10px;
-        padding: 12px 16px;
-        margin-top: 8px;
-    }
-    .profile-item {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        padding: 6px 0;
-        border-bottom: 1px solid #e3e8ee;
-        font-size: 0.83rem;
-    }
-    .profile-item:last-child {
-        border-bottom: none;
-    }
-    .profile-key {
-        color: #64748d;
-        font-weight: 500;
-    }
-    .profile-val {
-        color: #0d253d;
-        font-weight: 600;
-        font-family: 'Fira Code', monospace;
-        font-feature-settings: "tnum" on;
-    }
-
-    .recommend-box {
-        background: linear-gradient(180deg, #ffffff 0%, #f6f9fc 100%);
-        border: 1px solid #e3e8ee;
-        border-left: 4px solid #533afd;
-        border-radius: 10px;
-        padding: 16px;
-        margin-bottom: 10px;
-    }
-    .recommend-title {
-        font-size: 0.95rem;
-        font-weight: 700;
-        color: #0d253d;
-        margin-bottom: 10px;
-    }
-
-    /* --- STRIPE PILL BUTTONS & TABS --- */
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 6px;
-        background-color: #ffffff;
-        padding: 5px 6px;
-        border-radius: 12px;
-        border: 1px solid #e3e8ee;
-        margin-bottom: 16px;
-        box-shadow: rgba(0, 55, 112, 0.04) 0px 1px 2px;
-    }
-    .stTabs [data-baseweb="tab-highlight"],
-    .stTabs [data-baseweb="tab-border"] {
-        display: none !important;
-    }
-    .stTabs [data-baseweb="tab"] {
-        height: 36px;
-        border-radius: 8px !important;
-        padding: 0 18px !important;
-        font-size: 0.83rem;
-        font-weight: 600;
-        color: #64748d;
-        border: none !important;
-        background: transparent;
-    }
-    .stTabs [aria-selected="true"] {
-        background-color: #533afd !important;
-        color: #ffffff !important;
-        border-radius: 8px !important;
-        box-shadow: rgba(83, 58, 253, 0.22) 0px 2px 6px;
-    }
-    .stButton > button[kind="primary"] {
-        background-color: #533afd !important;
-        color: #ffffff !important;
-        border: none !important;
-        border-radius: 9999px !important;
-        padding: 8px 18px !important;
-        font-weight: 600 !important;
-        box-shadow: rgba(83, 58, 253, 0.2) 0px 2px 5px !important;
-    }
-    .stButton > button[kind="primary"]:hover {
-        background-color: #4434d4 !important;
-    }
-    .stDownloadButton > button {
-        border-radius: 9999px !important;
-        border: 1px solid #533afd !important;
-        color: #533afd !important;
-        font-weight: 600 !important;
-        background: #ffffff !important;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
+# Presentation is independent from business services.
+from churn_retention.dashboard.frappe_theme import (
+    apply_theme, render_header, sidebar_navigation, style_figure,
 )
+
+apply_theme()
 
 
 def _action_pill_html(code: str, name: str = "") -> str:
@@ -606,10 +89,10 @@ def _action_pill_html(code: str, name: str = "") -> str:
 
 def _risk_bar_html(prob: float) -> str:
     pct = max(0.0, min(100.0, float(prob) * 100.0))
-    color = "#ea2261" if pct >= 65.0 else ("#d97706" if pct >= 35.0 else "#059669")
+    color = "#c581a0" if pct >= 65.0 else ("#a17a3a" if pct >= 35.0 else "#4b9a80")
     return (
         f'<div class="risk-cell-wrap">'
-        f'<span style="font-family:Fira Code,monospace;font-weight:600;color:{color};min-width:44px;">{pct:.1f}%</span>'
+        f'<span style="font-family:Retention Inter,monospace;font-weight:600;color:{color};min-width:44px;">{pct:.1f}%</span>'
         f'<div class="risk-bar-bg"><div class="risk-bar-fill" style="width:{pct:.0f}%;background:{color};"></div></div>'
         f'</div>'
     )
@@ -625,17 +108,17 @@ def render_package_economics_html_table(summary_df: pd.DataFrame) -> str:
         cost_val = float(r["cost_sum"])
         ben_val = float(r["benefit_sum"])
         net_val = float(r["net_value_sum"])
-        net_style = "color:#059669;font-weight:700;" if net_val > 0 else "color:#64748d;"
+        net_style = "color:#4b9a80;font-weight:700;" if net_val > 0 else "color:#657184;"
         net_str = f"+${net_val:,.0f}" if net_val > 0 else f"${net_val:,.0f}"
-        bar_color = "#533afd" if code != "A0" else "#94a3b8"
+        bar_color = "#5098ec" if code != "A0" else "#94a3b8"
         rows_html.append(
             f"<tr>"
             f"<td>{_action_pill_html(code)}</td>"
-            f"<td style='font-weight:500;color:#273951;'>{name}</td>"
+            f"<td style='font-weight:500;color:#455368;'>{name}</td>"
             f"<td class='num'>{n_cust:,}</td>"
             f"<td>"
             f"<div class='risk-cell-wrap'>"
-            f"<span style='font-family:Fira Code,monospace;font-size:0.78rem;min-width:42px;'>{pct:.1f}%</span>"
+            f"<span style='font-family:Retention Inter,monospace;font-size:0.78rem;min-width:42px;'>{pct:.1f}%</span>"
             f"<div class='risk-bar-bg'><div class='risk-bar-fill' style='width:{min(100.0, pct):.0f}%;background:{bar_color};'></div></div>"
             f"</div>"
             f"</td>"
@@ -649,7 +132,7 @@ def render_package_economics_html_table(summary_df: pd.DataFrame) -> str:
         '<thead><tr>'
         '<th>Mã</th><th>Tên Gói Chiến Lược</th><th class="num">Số Khách</th>'
         '<th>Tỷ Trọng Tệp</th><th class="num">Tổng Chi Phí (C)</th>'
-        '<th class="num">Lợi Ích Gộp (B)</th><th class="num">Lợi Nhuận Ròng (ΔEV)</th>'
+        '<th class="num">Lợi Ích Gộp (B)</th><th class="num">Lợi ích ròng (ΔEV)</th>'
         '</tr></thead><tbody>'
         + "".join(rows_html)
         + '</tbody></table></div>'
@@ -674,12 +157,12 @@ def render_priority_customers_html_table(df: pd.DataFrame, max_rows: int = 12) -
         ev_badge = f'<span class="badge-emerald">+${ev_val:,.2f}</span>' if ev_val > 0 else f'<span class="badge-slate">${ev_val:,.2f}</span>'
         rows_html.append(
             f"<tr>"
-            f"<td class='num' style='color:#64748d;font-weight:600;'>#{idx:02d}</td>"
+            f"<td class='num' style='color:#657184;font-weight:600;'>#{idx:02d}</td>"
             f"<td><span class='cust-id-chip'>{cid}</span></td>"
             f"<td>{_action_pill_html(code, name)}</td>"
             f"<td>{_risk_bar_html(p_before)}</td>"
-            f"<td class='num' style='color:#64748d;'>{p_star_str}</td>"
-            f"<td class='num' style='color:#059669;'>{p_after:.1%}</td>"
+            f"<td class='num' style='color:#657184;'>{p_star_str}</td>"
+            f"<td class='num' style='color:#4b9a80;'>{p_after:.1%}</td>"
             f"<td class='num'>${v_val:,.2f}</td>"
             f"<td class='num'>${c_val:,.2f}</td>"
             f"<td class='num'>${b_val:,.2f}</td>"
@@ -712,7 +195,7 @@ def render_action_matrix_html_table(cust_eval: pd.DataFrame, best_code: str) -> 
         is_opt = (code == best_code)
         row_cls = " class='optimal-row'" if is_opt else ""
         opt_tag = ' <span class="badge-emerald">TỐI ƯU</span>' if is_opt else ""
-        ev_color = "#059669" if ev_val > 0 else ("#ea2261" if ev_val < 0 else "#64748d")
+        ev_color = "#4b9a80" if ev_val > 0 else ("#c581a0" if ev_val < 0 else "#657184")
         rows_html.append(
             f"<tr{row_cls}>"
             f"<td>{_action_pill_html(code)}{opt_tag}</td>"
@@ -746,10 +229,10 @@ def render_knapsack_allocations_html_table(interv_df: pd.DataFrame, max_rows: in
         b_val = float(r.get("benefit", 0.0))
         ev_val = float(r.get("net_value", 0.0))
         eff = float(r.get("efficiency_ratio", (ev_val / c_val) if c_val > 0 else 0.0))
-        prob_cell = f"<td>{_risk_bar_html(p_val)}</td>" if p_val is not None else "<td style='color:#64748d;'>—</td>"
+        prob_cell = f"<td>{_risk_bar_html(p_val)}</td>" if p_val is not None else "<td style='color:#657184;'>—</td>"
         rows_html.append(
             f"<tr>"
-            f"<td class='num' style='color:#64748d;'>#{idx:02d}</td>"
+            f"<td class='num' style='color:#657184;'>#{idx:02d}</td>"
             f"<td><span class='cust-id-chip'>{cid}</span></td>"
             f"<td>{_action_pill_html(code, name)}</td>"
             f"{prob_cell}"
@@ -865,54 +348,57 @@ def load_data_and_predict(is_demo_mode: bool = False):
 if "demo_mode" not in st.session_state:
     st.session_state["demo_mode"] = False
 
+page = sidebar_navigation()
+
 customers_df, predictions_df, predictor_info, active_dataset_name, active_model_version = load_data_and_predict(
     is_demo_mode=st.session_state["demo_mode"]
 )
 
 # --- SIDEBAR: CẤU HÌNH THAM SỐ KINH TẾ ---
 with st.sidebar:
-    st.markdown("### Tham Số Kinh Tế (CLV)")
-    st.caption("Giả định tài chính cho mô hình Proxy CLV")
+    with st.expander("Giả định & gói can thiệp", expanded=False):
+        st.markdown("### Tham Số Kinh Tế (CLV)")
+        st.caption("Giả định tài chính cho mô hình Proxy CLV")
 
-    base_margin = st.slider(
-        "Biên lợi nhuận giả định (m)",
-        min_value=0.10,
-        max_value=0.70,
-        value=0.50,
-        step=0.05,
-        help="Dùng để tính Proxy CLV: V = MonthlyCharges * H * m",
-    )
-    horizon = st.selectbox(
-        "Kỳ hạn đánh giá H (tháng)",
-        options=[6, 12, 24],
-        index=1,
-        help="Kỳ hạn ước lượng dòng tiền giữ chân",
-    )
+        base_margin = st.slider(
+            "Biên lợi nhuận giả định (m)",
+            min_value=0.10,
+            max_value=0.70,
+            value=0.50,
+            step=0.05,
+            help="Dùng để tính Proxy CLV: V = MonthlyCharges * H * m",
+        )
+        horizon = st.selectbox(
+            "Kỳ hạn đánh giá H (tháng)",
+            options=[6, 12, 24],
+            index=1,
+            help="Kỳ hạn ước lượng dòng tiền giữ chân",
+        )
 
-    st.markdown("---")
-    st.markdown("### Cấu Hình Gói Can Thiệp")
-    st.caption("Chi phí ($c, f$), tỷ lệ chấp nhận ($u$) & mức giảm ($e$)")
+        st.markdown("---")
+        st.markdown("### Cấu Hình Gói Can Thiệp")
+        st.caption("Chi phí ($c, f$), tỷ lệ chấp nhận ($u$) & mức giảm ($e$)")
 
-    with st.expander("A1: Hỗ trợ Kỹ thuật & Bảo mật", expanded=False):
-        c1_contact = st.number_input("A1: Chi phí liên hệ ($)", value=2.0, step=0.5, key="c1_c")
-        c1_offer = st.number_input("A1: Chi phí ưu đãi ($)", value=15.0, step=1.0, key="c1_o")
-        c1_u = st.slider("A1: Tỷ lệ chấp nhận (u)", 0.1, 1.0, 0.40, 0.05, key="c1_u")
-        c1_e = st.slider("A1: Mức giảm churn (e)", 0.1, 1.0, 0.25, 0.05, key="c1_e")
+        with st.expander("A1: Hỗ trợ Kỹ thuật & Bảo mật", expanded=False):
+            c1_contact = st.number_input("A1: Chi phí liên hệ ($)", value=2.0, step=0.5, key="c1_c")
+            c1_offer = st.number_input("A1: Chi phí ưu đãi ($)", value=15.0, step=1.0, key="c1_o")
+            c1_u = st.slider("A1: Tỷ lệ chấp nhận (u)", 0.1, 1.0, 0.40, 0.05, key="c1_u")
+            c1_e = st.slider("A1: Mức giảm churn (e)", 0.1, 1.0, 0.25, 0.05, key="c1_e")
 
-    with st.expander("A2: Tư vấn Hợp đồng & Thanh toán", expanded=False):
-        c2_contact = st.number_input("A2: Chi phí liên hệ ($)", value=2.0, step=0.5, key="c2_c")
-        c2_offer = st.number_input("A2: Chi phí ưu đãi ($)", value=20.0, step=1.0, key="c2_o")
-        c2_u = st.slider("A2: Tỷ lệ chấp nhận (u)", 0.1, 1.0, 0.35, 0.05, key="c2_u")
-        c2_e = st.slider("A2: Mức giảm churn (e)", 0.1, 1.0, 0.40, 0.05, key="c2_e")
+        with st.expander("A2: Tư vấn Hợp đồng & Thanh toán", expanded=False):
+            c2_contact = st.number_input("A2: Chi phí liên hệ ($)", value=2.0, step=0.5, key="c2_c")
+            c2_offer = st.number_input("A2: Chi phí ưu đãi ($)", value=20.0, step=1.0, key="c2_o")
+            c2_u = st.slider("A2: Tỷ lệ chấp nhận (u)", 0.1, 1.0, 0.35, 0.05, key="c2_u")
+            c2_e = st.slider("A2: Mức giảm churn (e)", 0.1, 1.0, 0.40, 0.05, key="c2_e")
 
-    with st.expander("A3: Ưu đãi Giảm Cước Dài Hạn", expanded=False):
-        c3_contact = st.number_input("A3: Chi phí liên hệ ($)", value=3.0, step=0.5, key="c3_c")
-        c3_offer = st.number_input("A3: Chi phí voucher ($)", value=40.0, step=2.0, key="c3_o")
-        c3_u = st.slider("A3: Tỷ lệ chấp nhận (u)", 0.1, 1.0, 0.40, 0.05, key="c3_u")
-        c3_e = st.slider("A3: Mức giảm churn (e)", 0.1, 1.0, 0.50, 0.05, key="c3_e")
+        with st.expander("A3: Ưu đãi Giảm Cước Dài Hạn", expanded=False):
+            c3_contact = st.number_input("A3: Chi phí liên hệ ($)", value=3.0, step=0.5, key="c3_c")
+            c3_offer = st.number_input("A3: Chi phí voucher ($)", value=40.0, step=2.0, key="c3_o")
+            c3_u = st.slider("A3: Tỷ lệ chấp nhận (u)", 0.1, 1.0, 0.40, 0.05, key="c3_u")
+            c3_e = st.slider("A3: Mức giảm churn (e)", 0.1, 1.0, 0.50, 0.05, key="c3_e")
 
-    st.markdown("---")
-    st.markdown("### Dữ Liệu & Mô Hình AI")
+        st.markdown("---")
+    st.markdown("### Dữ liệu & mô hình")
     bundle_ready = "CatBoost" in predictor_info
     _ds_caption_ph = st.empty()
     _ds_caption_ph.caption(f"• Tập dữ liệu: **`{active_dataset_name}`** ({len(customers_df):,} bản ghi)")
@@ -1095,46 +581,20 @@ recommendations = recommend(
 
 interventions = recommendations[recommendations["action_code"] != "A0"]
 
-# --- EXECUTIVE HEADER (CHUẨN LINEAR / STRIPE MINIMAL) ---
-st.markdown(
-    f"""
-    <div class="exec-header" style="margin-bottom: 8px;">
-        <div class="exec-header-left">
-            <div class="exec-eyebrow">TELECOM RETENTION DECISION SUPPORT SYSTEM · KHOA HỌC DỊCH VỤ</div>
-            <div class="exec-title">Hệ Thống Hỗ Trợ Quyết Định &amp; Giữ Chân Khách Hàng</div>
-            <div class="exec-subtitle">
-                Dự báo rủi ro rời mạng bằng CatBoost, phân tích yếu tố tác động (TreeSHAP) và tối ưu hóa lợi nhuận ròng giữ chân (ΔEV).
-            </div>
-        </div>
-    </div>
-    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; background:#ffffff; border:1px solid #e3e8ee; border-radius:10px; padding:8px 16px; margin-bottom:14px; font-size:0.8rem; color:#273951;">
-        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-            <span style="font-weight:700; color:#0d253d; text-transform:uppercase; font-size:0.7rem; letter-spacing:0.05em;">Kịch bản kinh tế đang áp dụng:</span>
-            <span class="badge-indigo">Biên lợi nhuận m = {base_margin:.0%}</span>
-            <span class="badge-indigo">Kỳ hạn đánh giá H = {horizon} tháng</span>
-            <span class="badge-slate">{len(customers_df):,} hồ sơ đang nạp</span>
-        </div>
-        <div style="display:flex; align-items:center; gap:8px;">
-            <span class="badge-emerald">{SVG_CHECK} CatBoost Model Ready</span>
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+# The existing business flows are rendered one at a time through sidebar navigation.
+render_header(page, len(customers_df), base_margin, horizon, predictor_info)
 
-# --- 4 TABS ĐIỀU HƯỚNG (KHÔNG EMOJI LÒE LOẸT) ---
-tab1, tab2, tab3, tab4 = st.tabs([
-    "01. Tổng Quan Kinh Tế",
-    "02. Hành Vi Churn & Giải Thích Mô Hình",
-    "03. Hồ Sơ Khách Hàng 360°",
-    "04. Tối Ưu Ngân Sách & Chiến Dịch",
-])
-
+with st.sidebar:
+    st.html(
+        '<div class="sidebar-dataset">DỮ LIỆU ĐANG SỬ DỤNG'
+        f'<strong>{html.escape(active_dataset_name)}</strong>'
+        f'{len(customers_df):,} hồ sơ · Kỳ hạn {horizon} tháng</div>'
+    )
 
 # ==============================================================================
 # TAB 1: TỔNG QUAN KINH TẾ (OVERVIEW)
 # ==============================================================================
-with tab1:
+if page == "Tổng quan":
     n_total = len(recommendations)
     n_intervened = len(interventions)
     intervention_rate = (n_intervened / n_total) if n_total > 0 else 0
@@ -1151,23 +611,23 @@ with tab1:
         <div class="kpi-grid">
             <div class="modern-card card-accent-blue">
                 <div class="card-label">
-                    <span>Khách Hàng Hoạt Động</span>
-                    <div class="card-icon-wrap" style="background:#eef0ff; color:#533afd;">{SVG_USERS}</div>
+                    <span>Khách hàng đang hoạt động</span>
+                    <div class="card-icon-wrap" style="background:#edf3fd; color:#5098ec;">{SVG_USERS}</div>
                 </div>
                 <div class="card-value">{n_total:,}</div>
-                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:100%; background:#533afd;"></div></div>
+                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:100%; background:#5098ec;"></div></div>
                 <div class="card-footer">
                     <span>Toàn bộ danh mục quản lý</span>
-                    <span class="badge-indigo">100% Active</span>
+                    <span class="badge-indigo">100% hồ sơ</span>
                 </div>
             </div>
             <div class="modern-card card-accent-indigo">
                 <div class="card-label">
-                    <span>Quyết Định Can Thiệp</span>
-                    <div class="card-icon-wrap" style="background:#eef0ff; color:#4434d4;">{SVG_TARGET}</div>
+                    <span>Khách cần can thiệp</span>
+                    <div class="card-icon-wrap" style="background:#edf3fd; color:#3878d4;">{SVG_TARGET}</div>
                 </div>
                 <div class="card-value">{n_intervened:,}</div>
-                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:{intervention_rate * 100:.1f}%; background:#4434d4;"></div></div>
+                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:{intervention_rate * 100:.1f}%; background:#3878d4;"></div></div>
                 <div class="card-footer">
                     <span>Tỷ lệ khách có ΔEV &gt; 0</span>
                     <span class="badge-indigo">{intervention_rate:.1%}</span>
@@ -1175,11 +635,11 @@ with tab1:
             </div>
             <div class="modern-card card-accent-amber">
                 <div class="card-label">
-                    <span>Ngân Sách Đầu Tư (C)</span>
-                    <div class="card-icon-wrap" style="background:#fffbeb; color:#d97706;">{SVG_WALLET}</div>
+                    <span>Chi phí can thiệp (C)</span>
+                    <div class="card-icon-wrap" style="background:#fffbeb; color:#a17a3a;">{SVG_WALLET}</div>
                 </div>
                 <div class="card-value">${total_cost:,.0f}</div>
-                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:{cost_to_benefit_pct:.1f}%; background:#d97706;"></div></div>
+                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:{cost_to_benefit_pct:.1f}%; background:#a17a3a;"></div></div>
                 <div class="card-footer">
                     <span>Chi phí TB / khách</span>
                     <span class="badge-amber">${avg_cost_per_user:,.1f}/KH</span>
@@ -1187,13 +647,13 @@ with tab1:
             </div>
             <div class="modern-card card-accent-emerald">
                 <div class="card-label">
-                    <span>Lợi Nhuận Ròng (ΔEV)</span>
-                    <div class="card-icon-wrap" style="background:#ecfdf5; color:#059669;">{SVG_TRENDING}</div>
+                    <span>Lợi ích ròng (ΔEV)</span>
+                    <div class="card-icon-wrap" style="background:#ecfdf5; color:#4b9a80;">{SVG_TRENDING}</div>
                 </div>
-                <div class="card-value" style="color: #059669;">+${total_net_value:,.0f}</div>
-                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:{net_to_benefit_pct:.1f}%; background:#059669;"></div></div>
+                <div class="card-value" style="color: #4b9a80;">+${total_net_value:,.0f}</div>
+                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:{net_to_benefit_pct:.1f}%; background:#4b9a80;"></div></div>
                 <div class="card-footer">
-                    <span>Gross: <strong>${total_benefit:,.0f}</strong></span>
+                    <span>Lợi ích gộp: <strong>${total_benefit:,.0f}</strong></span>
                     <span class="badge-emerald">ROI +{roi:.1f}%</span>
                 </div>
             </div>
@@ -1220,13 +680,13 @@ with tab1:
 
     with col_chart_left:
         with st.container(border=True):
-            st.markdown('<div class="panel-title"><span>Cơ Cấu Phân Bổ Hành Động Can Thiệp</span><span class="panel-tag">SHARE OF WALLET</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="panel-title"><span>Phân bổ phương án giữ chân</span><span class="panel-tag">Phân bổ</span></div>', unsafe_allow_html=True)
 
             colors_map = {
                 "A0": "#94a3b8",
-                "A1": "#1e40af",
-                "A2": "#0284c7",
-                "A3": "#059669",
+                "A1": "#5098ec",
+                "A2": "#86b5ef",
+                "A3": "#4b9a80",
             }
             fig_donut = go.Figure(
                 data=[
@@ -1234,7 +694,7 @@ with tab1:
                         labels=[f"{row.action_code}: {row.action_name}" for _, row in summary_df.iterrows()],
                         values=summary_df["n_customers"],
                         hole=0.60,
-                        marker=dict(colors=[colors_map.get(code, "#4f46e5") for code in summary_df["action_code"]]),
+                        marker=dict(colors=[colors_map.get(code, "#3878d4") for code in summary_df["action_code"]]),
                         textinfo="percent",
                         textposition="inside",
                         hovertemplate="<b>%{label}</b><br>Số lượng: %{value:,} khách<br>Tỷ lệ: %{percent}<extra></extra>",
@@ -1258,11 +718,11 @@ with tab1:
                     )
                 ],
             )
-            st.plotly_chart(fig_donut, width="stretch")
+            st.plotly_chart(style_figure(fig_donut), width="stretch")
 
     with col_chart_right:
         with st.container(border=True):
-            st.markdown('<div class="panel-title"><span>Cân Đối Dòng Tiền & Hiệu Quả Can Thiệp</span><span class="panel-tag">CASHFLOW BRIDGE</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="panel-title"><span>Cân đối lợi ích và chi phí</span><span class="panel-tag">Dòng tiền</span></div>', unsafe_allow_html=True)
 
             total_contact_cost = sum(
                 len(recommendations[recommendations["action_code"] == a.code]) * a.contact_cost
@@ -1271,13 +731,13 @@ with tab1:
             total_offer_cost = total_cost - total_contact_cost
 
             flow_labels = [
-                "Lợi ích gộp (Gross Benefit)",
+                "Lợi ích gộp (B)",
                 "Chi phí liên hệ CSKH",
                 "Chi phí gói ưu đãi/voucher",
-                "Lợi nhuận ròng (Net ΔEV)"
+                "Lợi nhuận ròng (ΔEV)"
             ]
             flow_values = [total_benefit, -total_contact_cost, -total_offer_cost, total_net_value]
-            flow_colors = ["#1e40af", "#e11d48", "#d97706", "#059669"]
+            flow_colors = ["#5098ec", "#c581a0", "#a17a3a", "#4b9a80"]
             flow_texts = [
                 f"+${total_benefit:,.0f}",
                 f"-${total_contact_cost:,.0f}",
@@ -1295,7 +755,7 @@ with tab1:
                 textposition="outside",
                 textangle=0,
                 cliponaxis=False,
-                textfont=dict(family="Fira Code, monospace", size=12, color="#0d253d"),
+                textfont=dict(family="Retention Inter, monospace", size=12, color="#263143"),
                 marker=dict(color=flow_colors, cornerradius=4),
                 hovertemplate="<b>%{y}</b>: %{text}<extra></extra>",
             ))
@@ -1314,11 +774,11 @@ with tab1:
                 ),
                 yaxis=dict(autorange="reversed", tickfont=dict(size=12)),
             )
-            st.plotly_chart(fig_cashflow, width="stretch")
+            st.plotly_chart(style_figure(fig_cashflow), width="stretch")
             st.caption("Lợi ích gộp bảo vệ được sau khi trừ chi phí tiếp cận và ưu đãi mang lại thặng dư kinh tế ròng (ΔEV > 0).")
 
     with st.container(border=True):
-        st.markdown('<div class="panel-title"><span>So Sánh Hiệu Quả Tài Chính Từng Gói Can Thiệp (A1, A2, A3)</span><span class="panel-tag">PACKAGE ECONOMICS</span></div>', unsafe_allow_html=True)
+        st.markdown('<div class="panel-title"><span>Hiệu quả tài chính theo gói can thiệp</span><span class="panel-tag">Hiệu quả theo gói</span></div>', unsafe_allow_html=True)
 
         interv_actions = summary_df[summary_df["action_code"] != "A0"].copy()
         col_bar, col_table = st.columns([0.75, 1.75])
@@ -1330,15 +790,15 @@ with tab1:
                         name="Tổng Chi Phí",
                         x=interv_actions["action_code"],
                         y=interv_actions["cost_sum"],
-                        marker_color="#d97706",
+                        marker_color="#a17a3a",
                         text=[f"${v:,.0f}" for v in interv_actions["cost_sum"]],
                         textposition="outside", textangle=0, cliponaxis=False,
                     ),
                     go.Bar(
-                        name="Lợi Nhuận Ròng (ΔEV)",
+                        name="Lợi ích ròng (ΔEV)",
                         x=interv_actions["action_code"],
                         y=interv_actions["net_value_sum"],
-                        marker_color="#059669",
+                        marker_color="#4b9a80",
                         text=[f"${v:,.0f}" for v in interv_actions["net_value_sum"]],
                         textposition="outside", textangle=0, cliponaxis=False,
                     ),
@@ -1354,7 +814,7 @@ with tab1:
                 yaxis=dict(gridcolor="rgba(148,163,184,0.22)"),
                 xaxis=dict(tickangle=0),
             )
-            st.plotly_chart(fig_grouped, width="stretch")
+            st.plotly_chart(style_figure(fig_grouped), width="stretch")
 
         with col_table:
             st.markdown(render_package_economics_html_table(summary_df), unsafe_allow_html=True)
@@ -1383,30 +843,30 @@ with tab1:
 """
         st.markdown(
             f"""
-            <div style="background:#ffffff; border:1px solid #e3e8ee; border-left:4px solid #533afd; border-radius:10px; padding:18px 22px; margin-bottom:12px;">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid #e3e8ee; padding-bottom:10px; margin-bottom:14px;">
+            <div style="background:#ffffff; border:1px solid #e9ecf0; border-left:4px solid #5098ec; border-radius:10px; padding:18px 22px; margin-bottom:12px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid #e9ecf0; padding-bottom:10px; margin-bottom:14px;">
                     <div>
-                        <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#533afd;">EXECUTIVE SUMMARY REPORT</div>
-                        <div style="font-size:1.05rem; font-weight:700; color:#0d253d;">Báo Cáo Tóm Tắt Chiến Lược Giữ Chân Khách Hàng</div>
+                        <div style="font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:#5098ec;">BÁO CÁO TỔNG HỢP</div>
+                        <div style="font-size:1.05rem; font-weight:700; color:#263143;">Báo Cáo Tóm Tắt Chiến Lược Giữ Chân Khách Hàng</div>
                     </div>
                     <div style="display:flex; gap:6px;">
                         <span class="badge-indigo">Biên lợi nhuận m = {base_margin:.0%}</span>
                         <span class="badge-slate">Kỳ hạn H = {horizon} tháng</span>
                     </div>
                 </div>
-                <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; font-size:0.84rem; line-height:1.65; color:#273951;">
-                    <div style="background:#f6f9fc; border:1px solid #e3e8ee; border-radius:8px; padding:12px 16px;">
-                        <div style="font-weight:700; font-size:0.86rem; color:#0d253d; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.03em;">1. Kết Quả Điều Hành Tổng Thể</div>
-                        <div>• <b>Quy mô tệp khách hàng hoạt động:</b> <span style="font-family:Fira Code,monospace;font-weight:600;">{n_total:,}</span> khách hàng</div>
-                        <div>• <b>Quy mô can thiệp được duyệt (ΔEV &gt; 0):</b> <span style="font-family:Fira Code,monospace;font-weight:600;color:#4434d4;">{n_intervened:,}</span> khách ({intervention_rate:.1%} tổng tệp)</div>
-                        <div>• <b>Tổng ngân sách đề xuất đầu tư:</b> <span style="font-family:Fira Code,monospace;font-weight:600;color:#d97706;">&#36;{total_cost:,.2f}</span> (TB: <span style="font-family:Fira Code,monospace;">&#36;{avg_cost_per_user:,.2f}</span>/khách)</div>
-                        <div>• <b>Doanh thu giữ lại dự kiến (Gross B):</b> <span style="font-family:Fira Code,monospace;font-weight:600;">&#36;{total_benefit:,.2f}</span></div>
-                        <div>• <b>Lợi nhuận ròng kỳ vọng (Net ΔEV):</b> <span style="font-family:Fira Code,monospace;font-weight:700;color:#059669;">+&#36;{total_net_value:,.2f}</span> (ROI <span class="badge-emerald">+{roi:.1f}%</span>)</div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; font-size:0.84rem; line-height:1.65; color:#455368;">
+                    <div style="background:#fafbfc; border:1px solid #e9ecf0; border-radius:8px; padding:12px 16px;">
+                        <div style="font-weight:700; font-size:0.86rem; color:#263143; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.03em;">1. Kết Quả Điều Hành Tổng Thể</div>
+                        <div>• <b>Quy mô tệp khách hàng hoạt động:</b> <span style="font-family:Retention Inter,monospace;font-weight:600;">{n_total:,}</span> khách hàng</div>
+                        <div>• <b>Quy mô can thiệp được duyệt (ΔEV &gt; 0):</b> <span style="font-family:Retention Inter,monospace;font-weight:600;color:#3878d4;">{n_intervened:,}</span> khách ({intervention_rate:.1%} tổng tệp)</div>
+                        <div>• <b>Tổng ngân sách đề xuất đầu tư:</b> <span style="font-family:Retention Inter,monospace;font-weight:600;color:#a17a3a;">&#36;{total_cost:,.2f}</span> (TB: <span style="font-family:Retention Inter,monospace;">&#36;{avg_cost_per_user:,.2f}</span>/khách)</div>
+                        <div>• <b>Doanh thu giữ lại dự kiến (Gross B):</b> <span style="font-family:Retention Inter,monospace;font-weight:600;">&#36;{total_benefit:,.2f}</span></div>
+                        <div>• <b>Lợi nhuận ròng kỳ vọng (Net ΔEV):</b> <span style="font-family:Retention Inter,monospace;font-weight:700;color:#4b9a80;">+&#36;{total_net_value:,.2f}</span> (ROI <span class="badge-emerald">+{roi:.1f}%</span>)</div>
                     </div>
-                    <div style="background:#f6f9fc; border:1px solid #e3e8ee; border-radius:8px; padding:12px 16px;">
-                        <div style="font-weight:700; font-size:0.86rem; color:#0d253d; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.03em;">2. Phân Bổ Theo Gói Hành Động</div>
-                        <div style="margin-bottom:6px;">• <b>Gói hiệu quả tài chính cao nhất:</b> <span class="badge-emerald">{top_action['action_code']}</span> <b>{top_action['action_name']}</b> mang lại lợi nhuận ròng <span style="font-family:Fira Code,monospace;font-weight:700;color:#059669;">+&#36;{top_action['net_value_sum']:,.2f}</span>.</div>
-                        <div>• <b>Phương án không can thiệp (A0):</b> <span style="font-family:Fira Code,monospace;font-weight:600;">{a0_count:,}</span> khách hàng được giữ nguyên trạng thái do chi phí can thiệp lớn hơn lợi ích bảo vệ được (ΔEV ≤ 0), giúp tiết kiệm ngân sách.</div>
+                    <div style="background:#fafbfc; border:1px solid #e9ecf0; border-radius:8px; padding:12px 16px;">
+                        <div style="font-weight:700; font-size:0.86rem; color:#263143; margin-bottom:6px; text-transform:uppercase; letter-spacing:0.03em;">2. Phân Bổ Theo Gói Hành Động</div>
+                        <div style="margin-bottom:6px;">• <b>Gói hiệu quả tài chính cao nhất:</b> <span class="badge-emerald">{top_action['action_code']}</span> <b>{top_action['action_name']}</b> mang lại lợi nhuận ròng <span style="font-family:Retention Inter,monospace;font-weight:700;color:#4b9a80;">+&#36;{top_action['net_value_sum']:,.2f}</span>.</div>
+                        <div>• <b>Phương án không can thiệp (A0):</b> <span style="font-family:Retention Inter,monospace;font-weight:600;">{a0_count:,}</span> khách hàng được giữ nguyên trạng thái do chi phí can thiệp lớn hơn lợi ích bảo vệ được (ΔEV ≤ 0), giúp tiết kiệm ngân sách.</div>
                     </div>
                 </div>
             </div>
@@ -1424,7 +884,7 @@ with tab1:
 # ==============================================================================
 # TAB 2: HÀNH VI RỜI MẠNG & GIẢI THÍCH AI (EDA & GLOBAL SHAP)
 # ==============================================================================
-with tab2:
+if page == "Phân tích rời bỏ":
     eda_total = len(customers_df)
     churn_count = int((customers_df["Churn"] == "Yes").sum())
     churn_pct = (churn_count / eda_total) * 100 if eda_total > 0 else 0
@@ -1436,38 +896,38 @@ with tab2:
         <div class="kpi-grid">
             <div class="modern-card card-accent-blue">
                 <div class="card-label">
-                    <span>Tổng Tệp Khảo Sát</span>
-                    <div class="card-icon-wrap" style="background:#eef0ff; color:#533afd;">{SVG_USERS}</div>
+                    <span>Tổng khách hàng khảo sát</span>
+                    <div class="card-icon-wrap" style="background:#edf3fd; color:#5098ec;">{SVG_USERS}</div>
                 </div>
                 <div class="card-value">{eda_total:,}</div>
-                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:100%; background:#533afd;"></div></div>
+                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:100%; background:#5098ec;"></div></div>
                 <div class="card-footer"><span>Toàn bộ mẫu dữ liệu Telco</span><span class="badge-indigo">100%</span></div>
             </div>
             <div class="modern-card card-accent-ruby">
                 <div class="card-label">
-                    <span>Tỷ Lệ Churn Toàn Mạng</span>
-                    <div class="card-icon-wrap" style="background:#fff1f2; color:#ea2261;">{SVG_ALERT}</div>
+                    <span>Tỷ lệ rời bỏ quan sát</span>
+                    <div class="card-icon-wrap" style="background:#fff1f2; color:#c581a0;">{SVG_ALERT}</div>
                 </div>
-                <div class="card-value" style="color: #ea2261;">{churn_pct:.1f}%</div>
-                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:{min(100.0, churn_pct):.1f}%; background:#ea2261;"></div></div>
+                <div class="card-value" style="color: #c581a0;">{churn_pct:.1f}%</div>
+                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:{min(100.0, churn_pct):.1f}%; background:#c581a0;"></div></div>
                 <div class="card-footer"><span>Số lượng rời bỏ</span><span class="badge-rose">{churn_count:,} KH</span></div>
             </div>
             <div class="modern-card card-accent-indigo">
                 <div class="card-label">
-                    <span>Cước Trung Bình Tháng</span>
-                    <div class="card-icon-wrap" style="background:#eef0ff; color:#4434d4;">{SVG_WALLET}</div>
+                    <span>Cước trung bình / tháng</span>
+                    <div class="card-icon-wrap" style="background:#edf3fd; color:#3878d4;">{SVG_WALLET}</div>
                 </div>
                 <div class="card-value">${avg_mc:.1f}</div>
-                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:{min(100.0, avg_mc / 1.2):.1f}%; background:#4434d4;"></div></div>
+                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:{min(100.0, avg_mc / 1.2):.1f}%; background:#3878d4;"></div></div>
                 <div class="card-footer"><span>ARPU / MonthlyCharges</span><span class="badge-indigo">USD/Tháng</span></div>
             </div>
             <div class="modern-card card-accent-emerald">
                 <div class="card-label">
-                    <span>Thời Gian Gắn Bó TB</span>
-                    <div class="card-icon-wrap" style="background:#ecfdf5; color:#059669;">{SVG_CLOCK}</div>
+                    <span>Thời gian gắn bó trung bình</span>
+                    <div class="card-icon-wrap" style="background:#ecfdf5; color:#4b9a80;">{SVG_CLOCK}</div>
                 </div>
-                <div class="card-value">{avg_tenure:.1f}M</div>
-                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:{min(100.0, avg_tenure / 72.0 * 100.0):.1f}%; background:#059669;"></div></div>
+                <div class="card-value">{avg_tenure:.1f} tháng</div>
+                <div class="kpi-progress-track"><div class="kpi-progress-fill" style="width:{min(100.0, avg_tenure / 72.0 * 100.0):.1f}%; background:#4b9a80;"></div></div>
                 <div class="card-footer"><span>Chu kỳ gắn bó</span><span class="badge-emerald">~{avg_tenure / 12:.1f} năm</span></div>
             </div>
         </div>
@@ -1479,7 +939,7 @@ with tab2:
 
     with eda_row1_c1:
         with st.container(border=True):
-            st.markdown('<div class="panel-title"><span>Tỷ Lệ Churn Theo Loại Hợp Đồng (Contract)</span><span class="panel-tag">CONTRACT COHORT</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="panel-title"><span>Rời bỏ theo loại hợp đồng</span><span class="panel-tag">Hợp đồng</span></div>', unsafe_allow_html=True)
 
             contract_churn = customers_df.groupby("Contract")["Churn"].apply(lambda s: (s == "Yes").mean() * 100).reset_index()
             contract_churn.columns = ["Contract", "ChurnRate"]
@@ -1489,7 +949,7 @@ with tab2:
             fig_contract = go.Figure(go.Bar(
                 x=contract_churn["Contract"],
                 y=contract_churn["ChurnRate"],
-                marker_color=["#e11d48", "#d97706", "#059669"],
+                marker_color=["#c581a0", "#a17a3a", "#4b9a80"],
                 text=[f"{v:.1f}%" for v in contract_churn["ChurnRate"]],
                 textposition="outside", textangle=0, cliponaxis=False,
             ))
@@ -1501,7 +961,7 @@ with tab2:
                 yaxis=dict(title="Tỷ lệ rời mạng (%)", gridcolor="rgba(148,163,184,0.22)"),
                 xaxis=dict(title="Loại hợp đồng", tickangle=0),
             )
-            st.plotly_chart(fig_contract, width="stretch")
+            st.plotly_chart(style_figure(fig_contract), width="stretch")
             _cr = dict(zip(contract_churn["Contract"], contract_churn["ChurnRate"]))
             _m2m, _two = _cr.get("Month-to-month"), _cr.get("Two year")
             if _m2m is not None and _two:
@@ -1509,7 +969,7 @@ with tab2:
 
     with eda_row1_c2:
         with st.container(border=True):
-            st.markdown('<div class="panel-title"><span>Tỷ Lệ Churn Theo Dịch Vụ Internet</span><span class="panel-tag">SERVICE TIER</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="panel-title"><span>Rời bỏ theo dịch vụ Internet</span><span class="panel-tag">Dịch vụ</span></div>', unsafe_allow_html=True)
 
             internet_churn = customers_df.groupby("InternetService")["Churn"].apply(lambda s: (s == "Yes").mean() * 100).reset_index()
             internet_churn.columns = ["InternetService", "ChurnRate"]
@@ -1517,7 +977,7 @@ with tab2:
             fig_internet = go.Figure(go.Bar(
                 x=internet_churn["InternetService"],
                 y=internet_churn["ChurnRate"],
-                marker_color=["#1e40af", "#e11d48", "#94a3b8"],
+                marker_color=["#5098ec", "#c581a0", "#94a3b8"],
                 text=[f"{v:.1f}%" for v in internet_churn["ChurnRate"]],
                 textposition="outside", textangle=0, cliponaxis=False,
             ))
@@ -1529,7 +989,7 @@ with tab2:
                 yaxis=dict(title="Tỷ lệ rời mạng (%)", gridcolor="rgba(148,163,184,0.22)"),
                 xaxis=dict(title="Dịch vụ Internet", tickangle=0),
             )
-            st.plotly_chart(fig_internet, width="stretch")
+            st.plotly_chart(style_figure(fig_internet), width="stretch")
             _ir = dict(zip(internet_churn["InternetService"], internet_churn["ChurnRate"]))
             _fiber, _dsl = _ir.get("Fiber optic"), _ir.get("DSL")
             if _fiber is not None and _dsl:
@@ -1539,7 +999,7 @@ with tab2:
 
     with eda_row2_c1:
         with st.container(border=True):
-            st.markdown('<div class="panel-title"><span>Tác Động Của Hỗ Trợ Kỹ Thuật (Tech Support)</span><span class="panel-tag">SUPPORT IMPACT</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="panel-title"><span>Ảnh hưởng của hỗ trợ kỹ thuật</span><span class="panel-tag">Hỗ trợ</span></div>', unsafe_allow_html=True)
 
             tech_churn = customers_df.groupby("TechSupport")["Churn"].apply(lambda s: (s == "Yes").mean() * 100).reset_index()
             tech_churn.columns = ["TechSupport", "ChurnRate"]
@@ -1547,7 +1007,7 @@ with tab2:
             fig_tech = go.Figure(go.Bar(
                 x=tech_churn["TechSupport"],
                 y=tech_churn["ChurnRate"],
-                marker_color=["#e11d48", "#94a3b8", "#059669"],
+                marker_color=["#c581a0", "#94a3b8", "#4b9a80"],
                 text=[f"{v:.1f}%" for v in tech_churn["ChurnRate"]],
                 textposition="outside", textangle=0, cliponaxis=False,
             ))
@@ -1559,7 +1019,7 @@ with tab2:
                 yaxis=dict(title="Tỷ lệ rời mạng (%)", gridcolor="rgba(148,163,184,0.22)"),
                 xaxis=dict(title="Trạng thái Tech Support", tickangle=0),
             )
-            st.plotly_chart(fig_tech, width="stretch")
+            st.plotly_chart(style_figure(fig_tech), width="stretch")
             _tr = dict(zip(tech_churn["TechSupport"], tech_churn["ChurnRate"]))
             _no_ts, _yes_ts = _tr.get("No"), _tr.get("Yes")
             if _no_ts is not None and _yes_ts is not None:
@@ -1567,7 +1027,7 @@ with tab2:
 
     with eda_row2_c2:
         with st.container(border=True):
-            st.markdown('<div class="panel-title"><span>Tác Động Của Phương Thức Thanh Toán</span><span class="panel-tag">PAYMENT CHANNEL</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="panel-title"><span>Ảnh hưởng của phương thức thanh toán</span><span class="panel-tag">Thanh toán</span></div>', unsafe_allow_html=True)
 
             pay_churn = customers_df.groupby("PaymentMethod")["Churn"].apply(lambda s: (s == "Yes").mean() * 100).reset_index()
             pay_churn.columns = ["PaymentMethod", "ChurnRate"]
@@ -1582,7 +1042,7 @@ with tab2:
                 y=pay_churn["ShortName"],
                 x=pay_churn["ChurnRate"],
                 orientation="h",
-                marker_color=["#059669", "#059669", "#e11d48", "#d97706"],
+                marker_color=["#4b9a80", "#4b9a80", "#c581a0", "#a17a3a"],
                 text=[f"{v:.1f}%" for v in pay_churn["ChurnRate"]],
                 textposition="outside", textangle=0, cliponaxis=False,
             ))
@@ -1593,7 +1053,7 @@ with tab2:
                 plot_bgcolor="rgba(0,0,0,0)",
                 xaxis=dict(title="Tỷ lệ rời mạng (%)", gridcolor="rgba(148,163,184,0.22)"),
             )
-            st.plotly_chart(fig_pay, width="stretch")
+            st.plotly_chart(style_figure(fig_pay), width="stretch")
             _pr = dict(zip(pay_churn["PaymentMethod"], pay_churn["ChurnRate"]))
             _echeck = _pr.get("Electronic check")
             _auto = [v for k, v in _pr.items() if "automatic" in str(k)]
@@ -1601,7 +1061,7 @@ with tab2:
                 st.caption(f"Nhận xét: Thanh toán Electronic check rời mạng {_echeck:.1f}%, trong khi thanh toán tự động chỉ {min(_auto):.1f}–{max(_auto):.1f}%. Đây là căn cứ thiết kế gói A2.")
 
     with st.container(border=True):
-        st.markdown('<div class="panel-title"><span>Giải Thích Mô Hình AI: Top 10 Đặc Trưng Ảnh Hưởng Nhất (CatBoost Feature Importances)</span><span class="panel-tag">MODEL FEATURE IMPORTANCE</span></div>', unsafe_allow_html=True)
+        st.markdown('<div class="panel-title"><span>10 đặc trưng ảnh hưởng nhất đến mô hình</span><span class="panel-tag">Mô hình</span></div>', unsafe_allow_html=True)
 
         shap_g_col1, shap_g_col2 = st.columns([1.3, 1])
         with shap_g_col1:
@@ -1612,7 +1072,7 @@ with tab2:
                     x=top10_imp["importance"],
                     y=top10_imp["feature"],
                     orientation="h",
-                    marker_color="#1e40af",
+                    marker_color="#5098ec",
                     text=[f"{v:.1f}%" for v in top10_imp["importance"]],
                     textposition="outside", textangle=0, cliponaxis=False,
                 ))
@@ -1623,8 +1083,8 @@ with tab2:
                     plot_bgcolor="rgba(0,0,0,0)",
                     xaxis=dict(title="Tầm quan trọng tương đối (%)", gridcolor="rgba(148,163,184,0.22)"),
                 )
-                st.plotly_chart(fig_shap_bar, width="stretch")
-                st.caption("Biểu đồ phản ánh mức độ quan trọng toàn cục của các đặc trưng từ mô hình CatBoost; phân tích đóng góp riêng cho từng khách hàng xem tại Tab 03.")
+                st.plotly_chart(style_figure(fig_shap_bar), width="stretch")
+                st.caption("Biểu đồ phản ánh mức độ quan trọng toàn cục của các đặc trưng từ mô hình CatBoost; xem đóng góp riêng cho từng khách hàng tại mục Khách hàng.")
             else:
                 st.info("Biểu đồ Feature Importance yêu cầu Model Bundle CatBoost thật.")
 
@@ -1645,28 +1105,31 @@ with tab2:
 # ==============================================================================
 # TAB 3: HỒ SƠ KHÁCH HÀNG 360° & ĐỀ XUẤT CAN THIỆP
 # ==============================================================================
-with tab3:
+if page == "Khách hàng":
     with st.container(border=True):
-        st.markdown('<div class="panel-title"><span>Bộ Lọc & Danh Sách Đề Xuất Can Thiệp</span><span class="panel-tag">CUSTOMER SEGMENTATION</span></div>', unsafe_allow_html=True)
+        st.markdown('<div class="panel-title"><span>Danh sách khách hàng</span><span class="panel-tag">Bộ lọc</span></div>', unsafe_allow_html=True)
 
         f_col1, f_col2, f_col3, f_col4 = st.columns([1.2, 1, 1, 1])
         with f_col1:
-            search_query = st.text_input("Tìm kiếm Mã Khách Hàng (customerID):", placeholder="Ví dụ: 7590-VHVEG...")
+            search_query = st.text_input("Tìm mã khách hàng", placeholder="Ví dụ: 7590-VHVEG", key="customer_search")
         with f_col2:
             action_filter = st.selectbox(
                 "Gói can thiệp:",
+                key="customer_action",
                 options=["Tất cả", "Chỉ can thiệp (A1, A2, A3)", "A0: Không can thiệp", "A1: Hỗ trợ kỹ thuật", "A2: Hợp đồng & TT", "A3: Giảm cước"],
                 index=1,
             )
         with f_col3:
             risk_filter = st.selectbox(
-                "Mức rủi ro Churn:",
+                "Mức rủi ro rời bỏ:",
+                key="customer_risk",
                 options=["Tất cả", "Rất cao (> 70%)", "Trung bình (40% - 70%)", "Thấp (< 40%)"],
                 index=0,
             )
         with f_col4:
             contract_filter = st.selectbox(
                 "Loại hợp đồng:",
+                key="customer_contract",
                 options=["Tất cả", "Month-to-month", "One year", "Two year"],
                 index=0,
             )
@@ -1737,7 +1200,7 @@ with tab3:
         csv_data = _export_source.to_csv(index=False).encode('utf-8')
 
         st.download_button(
-            label="Tải Danh Sách Đang Lọc (.CSV)",
+            label="Xuất danh sách đang lọc",
             data=csv_data,
             file_name="retention_recommendations_filtered.csv",
             mime="text/csv",
@@ -1747,13 +1210,14 @@ with tab3:
         cust_list = filtered_df["customerID"].tolist()
         cust_options = [f"{cid}  |  Gói: {row.action_code}  |  ΔEV: ${row.net_value:+.2f}  |  Churn: {row.churn_prob:.1%}" for cid, row in zip(cust_list, filtered_df.itertuples())]
 
-        selected_idx = st.selectbox(
-            "Chọn khách hàng cần phân tích chi tiết:",
-            options=range(len(cust_list)),
-            format_func=lambda i: cust_options[i],
-            index=0,
+        if st.session_state.get("customer_selected") not in cust_list:
+            st.session_state.pop("customer_selected", None)
+        customer_labels = dict(zip(cust_list, cust_options))
+        selected_cust_id = st.selectbox(
+            "Chọn khách hàng để xem hồ sơ", options=cust_list,
+            format_func=lambda customer_id: customer_labels[customer_id],
+            key="customer_selected",
         )
-        selected_cust_id = cust_list[selected_idx]
     else:
         st.info("Không có khách hàng nào phù hợp với bộ lọc hiện tại.")
         selected_cust_id = None
@@ -1774,20 +1238,20 @@ with tab3:
 
         with r1_col1:
             with st.container(border=True):
-                st.markdown(f'<div class="panel-title"><span>Hồ Sơ Khách Hàng: {selected_cust_id}</span><span class="panel-tag">PROFILE</span></div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="panel-title"><span>Hồ Sơ Khách Hàng: {selected_cust_id}</span><span class="panel-tag">Hồ sơ</span></div>', unsafe_allow_html=True)
 
                 churn_val = float(cust_rec["churn_prob"]) * 100
                 churn_after_val = float(cust_rec["churn_prob_after"]) * 100
 
                 _delta_val = churn_after_val - churn_val
-                _delta_color = "#059669" if _delta_val <= 0 else "#e11d48"
+                _delta_color = "#4b9a80" if _delta_val <= 0 else "#c581a0"
                 fig_gauge = go.Figure(go.Indicator(
                     mode="gauge",
                     value=churn_val,
                     domain={'x': [0, 1], 'y': [0.12, 1]},
                     gauge={
                         'axis': {'range': [0, 100], 'tickwidth': 1, 'tickcolor': "#cbd5e1"},
-                        'bar': {'color': "#e11d48" if churn_val > 65 else ("#d97706" if churn_val > 35 else "#059669")},
+                        'bar': {'color': "#c581a0" if churn_val > 65 else ("#a17a3a" if churn_val > 35 else "#4b9a80")},
                         'bgcolor': "white",
                         'borderwidth': 1,
                         'bordercolor': "#e2e8f0",
@@ -1797,7 +1261,7 @@ with tab3:
                             {'range': [65, 100], 'color': '#fff1f2'},
                         ],
                         'threshold': {
-                            'line': {'color': "#1e40af", 'width': 3},
+                            'line': {'color': "#5098ec", 'width': 3},
                             'thickness': 0.75,
                             'value': churn_after_val
                         }
@@ -1812,7 +1276,7 @@ with tab3:
                             text=f"<b>{churn_val:.1f}%</b>",
                             x=0.5, y=0.34, xanchor="center", yanchor="middle",
                             showarrow=False,
-                            font=dict(size=26, color="#0d253d", family="Fira Code"),
+                            font=dict(size=26, color="#263143", family="Retention Inter"),
                         ),
                         dict(
                             text=f"Sau can thiệp: <b>{churn_after_val:.1f}%</b> ({_delta_val:+.1f}%)",
@@ -1824,11 +1288,11 @@ with tab3:
                             text="Vạch xanh: Rủi ro sau can thiệp",
                             x=0.5, y=-0.14, xanchor="center", yanchor="middle",
                             showarrow=False,
-                            font=dict(size=11, color="#1e40af"),
+                            font=dict(size=11, color="#5098ec"),
                         ),
                     ]
                 )
-                st.plotly_chart(fig_gauge, width="stretch", config={"displayModeBar": False})
+                st.plotly_chart(style_figure(fig_gauge), width="stretch", config={"displayModeBar": False})
 
                 contract_badge = '<span class="badge-rose">Month-to-month</span>' if cust_info['Contract'] == 'Month-to-month' else f'<span class="badge-emerald">{cust_info["Contract"]}</span>'
                 tech_badge = '<span class="badge-rose">Chưa có</span>' if cust_info['TechSupport'] == 'No' else '<span class="badge-emerald">Đã kích hoạt</span>'
@@ -1840,7 +1304,7 @@ with tab3:
                     <div class="profile-box">
                         <div class="profile-item"><span class="profile-key">Loại Hợp Đồng</span> {contract_badge}</div>
                         <div class="profile-item"><span class="profile-key">Thời Gian Gắn Bó</span> <span class="profile-val">{cust_info['tenure']} tháng</span></div>
-                        <div class="profile-item"><span class="profile-key">Cước Phí Tháng</span> <span class="profile-val" style="color:#1e40af;">${cust_info['MonthlyCharges']:.2f}</span></div>
+                        <div class="profile-item"><span class="profile-key">Cước Phí Tháng</span> <span class="profile-val" style="color:#5098ec;">${cust_info['MonthlyCharges']:.2f}</span></div>
                         <div class="profile-item"><span class="profile-key">Dịch Vụ Internet</span> <span class="profile-val">{cust_info['InternetService']}</span></div>
                         <div class="profile-item"><span class="profile-key">Hỗ Trợ Kỹ Thuật</span> {tech_badge}</div>
                         <div class="profile-item"><span class="profile-key">Bảo Mật Online</span> {sec_badge}</div>
@@ -1852,7 +1316,7 @@ with tab3:
 
         with r1_col2:
             with st.container(border=True):
-                st.markdown('<div class="panel-title"><span>Quyết Định Tối Ưu & Điểm Hòa Vốn</span><span class="panel-tag">DECISION TICKET</span></div>', unsafe_allow_html=True)
+                st.markdown('<div class="panel-title"><span>Quyết Định Tối Ưu & Điểm Hòa Vốn</span><span class="panel-tag">Phương án</span></div>', unsafe_allow_html=True)
 
                 best_code = cust_rec["action_code"]
                 best_name = cust_rec["action_name"]
@@ -1868,17 +1332,17 @@ with tab3:
                             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(115px, 1fr)); gap: 8px; margin-bottom: 12px;">
                                 <div style="background: #ffffff; padding: 10px 10px; border-radius: 8px; border: 1px solid #e2e8f0;">
                                     <div style="font-size: 0.68rem; color: #64748b; font-weight: 700; white-space: nowrap;">LỢI NHUẬN RÒNG (ΔEV)</div>
-                                    <div style="font-size: 1.08rem; font-weight: 700; color: #059669; font-family: 'Fira Code', monospace; white-space: nowrap;">+${best_ev:.2f}</div>
+                                    <div style="font-size: 1.08rem; font-weight: 700; color: #4b9a80; font-family: 'Retention Inter', monospace; white-space: nowrap;">+${best_ev:.2f}</div>
                                 </div>
                                 <div style="background: #ffffff; padding: 10px 10px; border-radius: 8px; border: 1px solid #e2e8f0;">
                                     <div style="font-size: 0.68rem; color: #64748b; font-weight: 700; white-space: nowrap;">GIÁ TRỊ BẢO VỆ (V)</div>
-                                    <div style="font-size: 1.08rem; font-weight: 700; color: #1e40af; font-family: 'Fira Code', monospace; white-space: nowrap;">${proxy_val:.2f}</div>
+                                    <div style="font-size: 1.08rem; font-weight: 700; color: #5098ec; font-family: 'Retention Inter', monospace; white-space: nowrap;">${proxy_val:.2f}</div>
                                 </div>
                             </div>
                             <div style="padding: 12px 14px; background: #ffffff; border-radius: 8px; border: 1px solid #e2e8f0; line-height: 1.65; font-size: 0.85rem; color: #334155;">
                                 <div style="font-weight: 700; color: #0f172a; margin-bottom: 4px;">Căn cứ kinh tế & điều kiện hòa vốn:</div>
-                                <div>• Ngưỡng rủi ro hòa vốn tối thiểu: <b style="font-family:'Fira Code',monospace;">p* = {breakeven:.1%}</b></div>
-                                <div>• Rủi ro rời bỏ hiện tại: <b style="font-family:'Fira Code',monospace;">p = {churn_val:.1f}%</b></div>
+                                <div>• Ngưỡng rủi ro hòa vốn tối thiểu: <b style="font-family:'Retention Inter',monospace;">p* = {breakeven:.1%}</b></div>
+                                <div>• Rủi ro rời bỏ hiện tại: <b style="font-family:'Retention Inter',monospace;">p = {churn_val:.1f}%</b></div>
                                 <div style="margin-top: 6px; padding-top: 6px; border-top: 1px solid #f1f5f9; color: #047857; font-weight: 600;">
                                     Vì p ({churn_val:.1f}%) &gt; p* ({breakeven:.1%}), phương án can thiệp mang lại kỳ vọng lời ròng +${best_ev:.2f}.
                                 </div>
@@ -1902,7 +1366,7 @@ with tab3:
 
         with r1_col3:
             with st.container(border=True):
-                st.markdown('<div class="panel-title"><span>Yếu Tố Tác Động Rủi Ro Đến Cá Nhân</span><span class="panel-tag">RISK DRIVERS</span></div>', unsafe_allow_html=True)
+                st.markdown('<div class="panel-title"><span>Yếu Tố Tác Động Rủi Ro Đến Cá Nhân</span><span class="panel-tag">Yếu tố tác động</span></div>', unsafe_allow_html=True)
 
                 local_shap_df = None
                 if cached_bp is not None:
@@ -1914,7 +1378,7 @@ with tab3:
 
                 if local_shap_df is not None and not local_shap_df.empty:
                     top_local = local_shap_df.head(6).iloc[::-1]
-                    bar_colors = ["#e11d48" if v > 0 else "#059669" for v in top_local["shap_value"]]
+                    bar_colors = ["#c581a0" if v > 0 else "#4b9a80" for v in top_local["shap_value"]]
                     min_x = min(0.0, float(top_local["shap_value"].min()))
                     max_x = max(0.0, float(top_local["shap_value"].max()))
                     span = max(max_x - min_x, 0.25)
@@ -1970,7 +1434,7 @@ with tab3:
                             gridcolor="rgba(148,163,184,0.22)",
                         ),
                     )
-                    st.plotly_chart(fig_drivers, width="stretch")
+                    st.plotly_chart(style_figure(fig_drivers), width="stretch")
                     st.caption("Màu đỏ (+): làm tăng nguy cơ rời mạng · Màu xanh (−): giúp giảm nguy cơ.")
                 else:
                     st.info("Đang ở chế độ mô phỏng không có SHAP.")
@@ -2006,22 +1470,22 @@ with tab3:
             if advisory.extended_services:
                 ext_html = "".join(
                     f"<div style='margin-bottom:6px;'>"
-                    f"<div style='font-weight:600;color:#0d253d;font-size:0.82rem;'>• {html.escape(ext.title)}</div>"
+                    f"<div style='font-weight:600;color:#263143;font-size:0.82rem;'>• {html.escape(ext.title)}</div>"
                     f"<div style='font-size:0.78rem;color:#475569;padding-left:10px;'>{html.escape(ext.description)}</div>"
                     f"</div>"
                     for ext in advisory.extended_services[:2]
                 )
             else:
-                ext_html = "<div style='font-size:0.81rem;color:#64748d;'>Tập trung xử lý gói giữ chân chính theo đề xuất bên cạnh.</div>"
+                ext_html = "<div style='font-size:0.81rem;color:#657184;'>Tập trung xử lý gói giữ chân chính theo đề xuất bên cạnh.</div>"
 
             with adv_c1:
                 st.markdown(
                     f"""
-                    <div style="background:#ffffff;border:1px solid #e3e8ee;border-radius:10px;padding:13px 15px;height:100%;">
-                        <div style="font-size:0.73rem;font-weight:700;text-transform:uppercase;color:#ea2261;margin-bottom:6px;">
+                    <div style="background:#ffffff;border:1px solid #e9ecf0;border-radius:10px;padding:13px 15px;height:100%;">
+                        <div style="font-size:0.73rem;font-weight:700;text-transform:uppercase;color:#c581a0;margin-bottom:6px;">
                             1. Nguyên Nhân Rủi Ro Chính
                         </div>
-                        <ul style="margin:0 0 0 16px;padding:0;font-size:0.82rem;color:#273951;line-height:1.55;">
+                        <ul style="margin:0 0 0 16px;padding:0;font-size:0.82rem;color:#455368;line-height:1.55;">
                             {drivers_html}
                         </ul>
                     </div>
@@ -2032,15 +1496,15 @@ with tab3:
             with adv_c2:
                 st.markdown(
                     f"""
-                    <div style="background:#ffffff;border:1px solid #e3e8ee;border-radius:10px;padding:13px 15px;height:100%;">
-                        <div style="font-size:0.73rem;font-weight:700;text-transform:uppercase;color:#059669;margin-bottom:6px;">
+                    <div style="background:#ffffff;border:1px solid #e9ecf0;border-radius:10px;padding:13px 15px;height:100%;">
+                        <div style="font-size:0.73rem;font-weight:700;text-transform:uppercase;color:#4b9a80;margin-bottom:6px;">
                             2. Đề Xuất &amp; Kênh Liên Hệ
                         </div>
                         <div style="font-size:0.83rem;font-weight:600;color:#0f172a;margin-bottom:8px;line-height:1.45;">
                             {html.escape(_pkg_label)}
                         </div>
                         <div>
-                            <span style="font-size:0.76rem;color:#64748d;">Kênh ưu tiên: </span>
+                            <span style="font-size:0.76rem;color:#657184;">Kênh ưu tiên: </span>
                             <span class="badge-emerald">{html.escape(advisory.service_channel)}</span>
                         </div>
                     </div>
@@ -2051,8 +1515,8 @@ with tab3:
             with adv_c3:
                 st.markdown(
                     f"""
-                    <div style="background:#f8fafc;border:1px solid #e3e8ee;border-radius:10px;padding:13px 15px;height:100%;">
-                        <div style="font-size:0.73rem;font-weight:700;text-transform:uppercase;color:#4434d4;margin-bottom:6px;">
+                    <div style="background:#f8fafc;border:1px solid #e9ecf0;border-radius:10px;padding:13px 15px;height:100%;">
+                        <div style="font-size:0.73rem;font-weight:700;text-transform:uppercase;color:#3878d4;margin-bottom:6px;">
                             3. Gợi Ý Chăm Sóc Mở Rộng
                         </div>
                         {ext_html}
@@ -2065,10 +1529,10 @@ with tab3:
 
         with r2_col1:
             with st.container(border=True):
-                st.markdown('<div class="panel-title"><span>So Sánh Giá Trị Ròng (ΔEV) Từng Phương Án Hợp Lệ</span><span class="panel-tag">ACTION MATRIX</span></div>', unsafe_allow_html=True)
+                st.markdown('<div class="panel-title"><span>So Sánh Giá Trị Ròng (ΔEV) Từng Phương Án Hợp Lệ</span><span class="panel-tag">So sánh phương án</span></div>', unsafe_allow_html=True)
 
                 fig_action_comp = go.Figure()
-                colors_comp = ["#059669" if code == best_code and best_code != "A0" else ("#94a3b8" if code == "A0" else "#1e40af") for code in cust_eval["action_code"]]
+                colors_comp = ["#4b9a80" if code == best_code and best_code != "A0" else ("#94a3b8" if code == "A0" else "#5098ec") for code in cust_eval["action_code"]]
 
                 fig_action_comp.add_trace(go.Bar(
                     x=cust_eval["action_code"],
@@ -2086,13 +1550,13 @@ with tab3:
                     yaxis=dict(title="Lợi nhuận ròng ΔEV ($)", gridcolor="rgba(148,163,184,0.22)"),
                     xaxis=dict(title="Mã hành động", tickangle=0),
                 )
-                st.plotly_chart(fig_action_comp, width="stretch")
+                st.plotly_chart(style_figure(fig_action_comp), width="stretch")
 
                 st.markdown(render_action_matrix_html_table(cust_eval, best_code), unsafe_allow_html=True)
 
         with r2_col2:
             with st.container(border=True):
-                st.markdown('<div class="panel-title"><span>Luận Cứ Ra Quyết Định & Phê Duyệt</span><span class="panel-tag">EXECUTION</span></div>', unsafe_allow_html=True)
+                st.markdown('<div class="panel-title"><span>Luận Cứ Ra Quyết Định & Phê Duyệt</span><span class="panel-tag">Phê duyệt</span></div>', unsafe_allow_html=True)
 
                 if best_code != "A0":
                     be_val = cust_rec.get("breakeven_prob", None)
@@ -2107,7 +1571,7 @@ with tab3:
                         """,
                         unsafe_allow_html=True,
                     )
-                    if st.button("Phê Duyệt & Ghi Nhận Gói Can Thiệp", key="btn_apply", type="primary", width="stretch"):
+                    if st.button("Phê duyệt phương án can thiệp", key="btn_apply", type="primary", width="stretch"):
                         approved = st.session_state.setdefault("approved_tickets", {})
                         approved[selected_cust_id] = {
                             "action_code": best_code,
@@ -2122,7 +1586,7 @@ with tab3:
                     if st.session_state.get("approved_tickets"):
                         st.caption(
                             f"Đã duyệt trong phiên: **{len(st.session_state['approved_tickets'])}** hồ sơ cá nhân "
-                            "(sử dụng Tab 04 để chạy ngân sách toàn cục & xuất CSV)."
+                            "(mở mục Ngân sách & chiến dịch để phân bổ ngân sách và xuất CSV)."
                         )
                 else:
                     st.info("Phương án tối ưu là **A0 (Không can thiệp)** vì mọi phương án có chi phí đều mang lại lợi nhuận ròng âm (ΔEV ≤ 0).")
@@ -2131,19 +1595,19 @@ with tab3:
 # ==============================================================================
 # TAB 4: TỐI ƯU NGÂN SÁCH & QUẢN LÝ CHIẾN DỊCH
 # ==============================================================================
-with tab4:
+if page == "Ngân sách & chiến dịch":
     current_total_cost = float(interventions["cost"].sum()) if not interventions.empty else 30000.0
     sim_col_left, sim_col_right = st.columns([1, 1.45])
 
     with sim_col_left:
         with st.container(border=True):
-            st.markdown('<div class="panel-title"><span>Thiết Lập Hạn Mức Ngân Sách</span><span class="panel-tag">KNAPSACK SOLVER</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="panel-title"><span>Thiết lập ngân sách</span><span class="panel-tag">Hạn mức</span></div>', unsafe_allow_html=True)
 
             e2e_budget = st.slider(
                 "Hạn mức ngân sách B (USD):",
                 min_value=1000,
                 max_value=max(int(current_total_cost) + 5000, 50000),
-                value=15000,
+                value=None if "e2e_budget_slider" in st.session_state else 15000,
                 step=1000,
                 key="e2e_budget_slider",
                 help="Thuật toán ưu tiên khách hàng và gói can thiệp có tỷ số ΔEV / Cost cao nhất cho tới khi chạm trần ngân sách.",
@@ -2166,28 +1630,28 @@ with tab4:
             roi_e2e = ((earned_e2e / spent_e2e) * 100.0) if spent_e2e > 0 else 0.0
             st.markdown(
                 f"""
-                <div class="profile-box" style="background:#ffffff; border:1px solid #e3e8ee; padding:16px;">
+                <div class="profile-box" style="background:#ffffff; border:1px solid #e9ecf0; padding:16px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-                        <span style="font-size:0.74rem; font-weight:700; text-transform:uppercase; color:#64748d;">Giải Ngân Ngân Sách Knapsack</span>
+                        <span style="font-size:0.74rem; font-weight:700; text-transform:uppercase; color:#657184;">Giải Ngân Ngân Sách Knapsack</span>
                         <span class="badge-indigo">{budget_utilization:.1f}% Hạn mức</span>
                     </div>
-                    <div style="font-family:'Fira Code',monospace; font-size:1.35rem; font-weight:700; color:#0d253d; margin-bottom:8px;">
-                        ${spent_e2e:,.2f} <span style="font-size:0.88rem; color:#64748d; font-weight:500;">/ ${e2e_budget:,}</span>
+                    <div style="font-family:'Retention Inter',monospace; font-size:1.35rem; font-weight:700; color:#263143; margin-bottom:8px;">
+                        ${spent_e2e:,.2f} <span style="font-size:0.88rem; color:#657184; font-weight:500;">/ ${e2e_budget:,}</span>
                     </div>
                     <div class="kpi-progress-track" style="height:7px; margin-bottom:14px;">
-                        <div class="kpi-progress-fill" style="width:{min(100.0, budget_utilization):.1f}%; background:#533afd;"></div>
+                        <div class="kpi-progress-fill" style="width:{min(100.0, budget_utilization):.1f}%; background:#5098ec;"></div>
                     </div>
                     <div class="profile-item">
                         <span class="profile-key">Lợi nhuận ròng thu về (ΔEV)</span>
                         <span class="badge-emerald" style="font-size:0.85rem;">+${earned_e2e:,.2f}</span>
                     </div>
                     <div class="profile-item">
-                        <span class="profile-key">Lợi ích gộp bảo vệ (Gross B)</span>
+                        <span class="profile-key">Lợi ích gộp bảo vệ (B)</span>
                         <span class="profile-val">${benefit_e2e:,.2f}</span>
                     </div>
                     <div class="profile-item">
                         <span class="profile-key">Tỷ suất sinh lời (ROI)</span>
-                        <span class="profile-val" style="color:#059669;">+{roi_e2e:.1f}%</span>
+                        <span class="profile-val" style="color:#4b9a80;">+{roi_e2e:.1f}%</span>
                     </div>
                     <div class="profile-item">
                         <span class="profile-key">Số khách hàng được duyệt</span>
@@ -2200,7 +1664,7 @@ with tab4:
 
     with sim_col_right:
         with st.container(border=True):
-            st.markdown('<div class="panel-title"><span>Phân Bổ Ngân Sách & Danh Sách Ưu Tiên Hàng Đầu</span><span class="panel-tag">TOP ALLOCATIONS</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="panel-title"><span>Phân bổ ngân sách và khách hàng ưu tiên</span><span class="panel-tag">Phân bổ</span></div>', unsafe_allow_html=True)
 
             if not interv_e2e.empty:
                 sim_action_breakdown = interv_e2e.groupby("action_code").agg(
@@ -2214,7 +1678,7 @@ with tab4:
                         name="Ngân Sách Tiêu ($)",
                         x=sim_action_breakdown["action_code"],
                         y=sim_action_breakdown["cost_sum"],
-                        marker_color="#d97706",
+                        marker_color="#a17a3a",
                         text=[f"${v:,.0f}" for v in sim_action_breakdown["cost_sum"]],
                         textposition="outside", textangle=0, cliponaxis=False,
                     ),
@@ -2222,7 +1686,7 @@ with tab4:
                         name="Lợi Nhuận Ròng Thu Về ($)",
                         x=sim_action_breakdown["action_code"],
                         y=sim_action_breakdown["net_sum"],
-                        marker_color="#059669",
+                        marker_color="#4b9a80",
                         text=[f"${v:,.0f}" for v in sim_action_breakdown["net_sum"]],
                         textposition="outside", textangle=0, cliponaxis=False,
                     ),
@@ -2237,31 +1701,31 @@ with tab4:
                     xaxis=dict(title="Gói can thiệp", tickangle=0),
                     legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
                 )
-                st.plotly_chart(fig_sim, width="stretch")
+                st.plotly_chart(style_figure(fig_sim), width="stretch")
 
                 st.markdown(render_knapsack_allocations_html_table(interv_e2e, max_rows=8), unsafe_allow_html=True)
             else:
                 st.info("Hạn mức ngân sách quá nhỏ để thực hiện bất kỳ hành động can thiệp nào.")
 
     with st.container(border=True):
-        st.markdown('<div class="panel-title"><span>Chốt Kịch Bản Ngân Sách & Xuất Chiến Dịch Thực Thi (.CSV)</span><span class="panel-tag">CAMPAIGN PERSISTENCE</span></div>', unsafe_allow_html=True)
+        st.markdown('<div class="panel-title"><span>Tạo chiến dịch từ phương án phân bổ</span><span class="panel-tag">Lưu chiến dịch</span></div>', unsafe_allow_html=True)
 
         camp_c1, camp_c2, camp_c3 = st.columns([1.4, 1, 1.1])
         with camp_c1:
             e2e_camp_name = st.text_input(
                 "Tên chiến dịch:",
-                value=f"Chiến dịch ngân sách ${e2e_budget:,} - {pd.Timestamp.now().strftime('%d/%m/%Y')}",
+                value=None if "e2e_camp_name_input" in st.session_state else f"Chiến dịch ngân sách ${e2e_budget:,} - {pd.Timestamp.now().strftime('%d/%m/%Y')}",
                 key="e2e_camp_name_input",
             )
         with camp_c2:
             e2e_camp_ds_ref = st.text_input(
                 "Tập dữ liệu áp dụng:",
-                value=active_dataset_name,
+                value=None if "e2e_camp_ds_ref" in st.session_state else active_dataset_name,
                 key="e2e_camp_ds_ref",
             )
         with camp_c3:
             st.write("")
-            if st.button("Lưu Chiến Dịch Vào Hệ Thống", type="primary", key="btn_save_e2e_camp", width="stretch"):
+            if st.button("Lưu chiến dịch", type="primary", key="btn_save_e2e_camp", width="stretch"):
                 camp_results = {
                     "summary": {
                         "total_cost": spent_e2e,
@@ -2287,25 +1751,28 @@ with tab4:
 
         last_id = st.session_state.get("last_saved_camp_id")
         if last_id:
-            csv_bytes = export_campaign_csv(last_id, only_interventions=True)
+            csv_bytes = export_campaign_csv(last_id, only_interventions=True, mark_exported=False)
             st.download_button(
                 label="Tải Ngay File CSV Danh Sách Khách Hàng Được Chọn (customer_id, action_code, cost, benefit, net_value)",
                 data=csv_bytes,
                 file_name=f"campaign_{last_id[:8]}_interventions.csv",
                 mime="text/csv",
                 key="e2e_csv_dl_btn",
+                on_click=export_campaign_csv,
+                args=(last_id,),
             )
 
     with st.container(border=True):
-        st.markdown('<div class="panel-title"><span>Lịch Sử Chiến Dịch Đã Lưu & Tải Báo Cáo CSV</span><span class="panel-tag">IMMUTABLE ARCHIVE</span></div>', unsafe_allow_html=True)
+        st.markdown('<div class="panel-title"><span>Chiến dịch đã lưu</span><span class="panel-tag">Đã lưu</span></div>', unsafe_allow_html=True)
 
         all_campaigns = list_campaigns()
         if not all_campaigns:
-            st.info("Hiện chưa có chiến dịch nào được lưu. Hãy bấm 'Lưu Chiến Dịch Vào Hệ Thống' ở trên để khởi tạo.")
+            st.info("Hiện chưa có chiến dịch nào được lưu. Hãy bấm 'Lưu chiến dịch' ở trên để khởi tạo.")
         else:
             camp_options = {c.campaign_id: f"{c.name} [{c.status.value}] — Ngân sách: ${c.budget:,.0f} — Ngày: {c.created_at[:10]}" for c in all_campaigns}
             selected_camp_id = st.selectbox(
                 "Chọn chiến dịch đã lưu để tra cứu hoặc tải file CSV:",
+                key="campaign_selected",
                 options=list(camp_options.keys()),
                 format_func=lambda x: camp_options[x],
             )
@@ -2329,8 +1796,8 @@ with tab4:
                             <div class="card-value" style="font-size:1.3rem;">${c_cost:,.2f}</div>
                         </div>
                         <div class="modern-card card-accent-emerald" style="padding:14px 16px;">
-                            <div class="card-label"><span>Lợi Nhuận Ròng (ΔEV)</span></div>
-                            <div class="card-value" style="font-size:1.3rem; color:#059669;">+${c_net:,.2f}</div>
+                            <div class="card-label"><span>Lợi ích ròng (ΔEV)</span></div>
+                            <div class="card-value" style="font-size:1.3rem; color:#4b9a80;">+${c_net:,.2f}</div>
                         </div>
                         <div class="modern-card card-accent-indigo" style="padding:14px 16px;">
                             <div class="card-label"><span>Trạng Thái & Quy Mô</span></div>
@@ -2345,13 +1812,15 @@ with tab4:
                 interv_df = camp_df[camp_df["action_code"] != "A0"] if not camp_df.empty and "action_code" in camp_df.columns else camp_df
                 if not interv_df.empty:
                     st.markdown(render_knapsack_allocations_html_table(interv_df, max_rows=8), unsafe_allow_html=True)
-                csv_data = export_campaign_csv(selected_camp.campaign_id, only_interventions=True)
+                csv_data = export_campaign_csv(selected_camp.campaign_id, only_interventions=True, mark_exported=False)
                 st.download_button(
                     label=f"Xuất File CSV Chiến Dịch '{selected_camp.name}'",
                     data=csv_data,
                     file_name=f"campaign_{selected_camp.campaign_id[:8]}.csv",
                     mime="text/csv",
                     key="history_csv_dl_btn",
+                    on_click=export_campaign_csv,
+                    args=(selected_camp.campaign_id,),
                 )
 
     sens_df = sensitivity_by_margin(
@@ -2366,7 +1835,7 @@ with tab4:
 
     with sens_col1:
         with st.container(border=True):
-            st.markdown('<div class="panel-title"><span>Độ Nhạy Dòng Tiền Khi Biên Lợi Nhuận (m) Biến Động</span><span class="panel-tag">MARGIN SENSITIVITY</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="panel-title"><span>Độ nhạy theo biên lợi nhuận</span><span class="panel-tag">Độ nhạy</span></div>', unsafe_allow_html=True)
 
             fig_sens = go.Figure()
             _net_text_pos = [
@@ -2376,8 +1845,8 @@ with tab4:
             fig_sens.add_trace(go.Scatter(
                 x=[f"{m:.0%}" for m in sens_df["margin"]],
                 y=sens_df["total_net_value"],
-                name="Lợi Nhuận Ròng (ΔEV)",
-                line=dict(color="#059669", width=3),
+                name="Lợi ích ròng (ΔEV)",
+                line=dict(color="#4b9a80", width=3),
                 mode="lines+markers+text",
                 text=[f"${v:,.0f}" for v in sens_df["total_net_value"]],
                 textposition=_net_text_pos,
@@ -2388,18 +1857,18 @@ with tab4:
                 x=[f"{m:.0%}" for m in sens_df["margin"]],
                 y=sens_df["total_cost"],
                 name="Tổng Chi Phí",
-                line=dict(color="#d97706", width=2, dash="dash"),
+                line=dict(color="#a17a3a", width=2, dash="dash"),
                 mode="lines+markers",
             ))
             fig_sens.add_trace(go.Scatter(
                 x=[f"{m:.0%}" for m in sens_df["margin"]],
                 y=sens_df["total_benefit"],
                 name="Lợi Ích Gộp",
-                line=dict(color="#1e40af", width=2),
+                line=dict(color="#5098ec", width=2),
                 mode="lines+markers+text",
                 text=[f"${v:,.0f}" for v in sens_df["total_benefit"]],
                 textposition="top center",
-                textfont=dict(size=11, color="#1e40af"),
+                textfont=dict(size=11, color="#5098ec"),
                 cliponaxis=False,
             ))
             _max_ben = float(sens_df["total_benefit"].max()) if not sens_df.empty else 1000.0
@@ -2422,15 +1891,15 @@ with tab4:
                 ),
                 legend=dict(orientation="h", yanchor="top", y=-0.26, xanchor="center", x=0.5),
             )
-            st.plotly_chart(fig_sens, width="stretch", config={"displayModeBar": False})
+            st.plotly_chart(style_figure(fig_sens), width="stretch", config={"displayModeBar": False})
 
     with sens_col2:
         with st.container(border=True):
-            st.markdown('<div class="panel-title"><span>Cơ Cấu Gói Can Thiệp Khi Margin Tăng</span><span class="panel-tag">ACTION MIX</span></div>', unsafe_allow_html=True)
+            st.markdown('<div class="panel-title"><span>Cơ cấu gói theo biên lợi nhuận</span><span class="panel-tag">Cơ cấu gói</span></div>', unsafe_allow_html=True)
 
             action_cols = [c for c in sens_df.columns if c.startswith("n_A")]
             fig_stacked = go.Figure()
-            colors_dict = {"n_A1": "#1e40af", "n_A2": "#0284c7", "n_A3": "#059669"}
+            colors_dict = {"n_A1": "#5098ec", "n_A2": "#86b5ef", "n_A3": "#4b9a80"}
             names_dict = {"n_A1": "A1 (Kỹ thuật)", "n_A2": "A2 (Hợp đồng)", "n_A3": "A3 (Giảm cước)"}
 
             for ac in action_cols:
@@ -2438,7 +1907,7 @@ with tab4:
                     name=names_dict.get(ac, ac),
                     x=[f"{m:.0%}" for m in sens_df["margin"]],
                     y=sens_df[ac],
-                    marker_color=colors_dict.get(ac, "#4f46e5"),
+                    marker_color=colors_dict.get(ac, "#3878d4"),
                     text=[str(int(v)) if v > 0 else "" for v in sens_df[ac]],
                     textposition="inside",
                     insidetextanchor="middle",
@@ -2455,4 +1924,4 @@ with tab4:
                 xaxis=dict(title="Biên Lợi Nhuận (m)", type="category", tickangle=0),
                 legend=dict(orientation="h", yanchor="top", y=-0.26, xanchor="center", x=0.5),
             )
-            st.plotly_chart(fig_stacked, width="stretch", config={"displayModeBar": False})
+            st.plotly_chart(style_figure(fig_stacked), width="stretch", config={"displayModeBar": False})

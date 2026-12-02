@@ -31,3 +31,11 @@ dist/
 *.pickle
 *.cbm
 *.onnx
+
+# Local dependencies for the downloaded Tabler preview
+/edu-tabler/goc/.pnpm-store/
+/edu-tabler/goc/node_modules/
+
+# Precompiled Tabler assets are application source, not generated app installers.
+!/app-cua-toi/web/vendor/tabler/dist/
+!/app-cua-toi/web/vendor/tabler/dist/**

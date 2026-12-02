@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -221,7 +222,7 @@ def test_save_bundle_refuses_overwrite_existing(tmp_path: Path) -> None:
     original_model = (bundle_dir / "model.pkl").read_bytes()
 
     # Second save to same path must raise
-    with pytest.raises(FileExistsError, match=str(bundle_dir)):
+    with pytest.raises(FileExistsError, match=re.escape(str(bundle_dir))):
         save_bundle(pipeline, bundle_dir, schema, metadata)
 
     # First bundle is unmodified
@@ -303,42 +304,42 @@ def test_load_bundle_validates_metadata_and_schema(tmp_path: Path) -> None:
     bundle_dir2 = tmp_path / "missing_version"
     bad_meta = {"model_type": "logistic"}
     save_bundle(pipeline, bundle_dir2, schema, bad_meta)
-    with pytest.raises(ValueError, match="model_version.*" + str(bundle_dir2)):
+    with pytest.raises(ValueError, match="model_version.*" + re.escape(str(bundle_dir2))):
         load_bundle(bundle_dir2)
 
     # Missing model_type
     bundle_dir3 = tmp_path / "missing_type"
     bad_meta2 = {"model_version": "v1"}
     save_bundle(pipeline, bundle_dir3, schema, bad_meta2)
-    with pytest.raises(ValueError, match="model_type.*" + str(bundle_dir3)):
+    with pytest.raises(ValueError, match="model_type.*" + re.escape(str(bundle_dir3))):
         load_bundle(bundle_dir3)
 
     # Wrong type for model_version
     bundle_dir4 = tmp_path / "wrong_type_version"
     bad_meta3 = {"model_version": 123, "model_type": "logistic"}
     save_bundle(pipeline, bundle_dir4, schema, bad_meta3)
-    with pytest.raises(ValueError, match="model_version.*str.*" + str(bundle_dir4)):
+    with pytest.raises(ValueError, match="model_version.*str.*" + re.escape(str(bundle_dir4))):
         load_bundle(bundle_dir4)
 
     # Invalid feature_schema: missing 'name'
     bundle_dir5 = tmp_path / "invalid_schema_name"
     bad_schema = [{"kind": "numeric", "dtype": "float64"}]
     save_bundle(pipeline, bundle_dir5, bad_schema, metadata)
-    with pytest.raises(ValueError, match="name.*" + str(bundle_dir5)):
+    with pytest.raises(ValueError, match="name.*" + re.escape(str(bundle_dir5))):
         load_bundle(bundle_dir5)
 
     # Invalid feature_schema: missing 'kind'
     bundle_dir6 = tmp_path / "invalid_schema_kind"
     bad_schema2 = [{"name": "x", "dtype": "float64"}]
     save_bundle(pipeline, bundle_dir6, bad_schema2, metadata)
-    with pytest.raises(ValueError, match="kind.*" + str(bundle_dir6)):
+    with pytest.raises(ValueError, match="kind.*" + re.escape(str(bundle_dir6))):
         load_bundle(bundle_dir6)
 
     # Invalid feature_schema: wrong kind value
     bundle_dir7 = tmp_path / "invalid_kind_value"
     bad_schema3 = [{"name": "x", "kind": "invalid_kind", "dtype": "float64"}]
     save_bundle(pipeline, bundle_dir7, bad_schema3, metadata)
-    with pytest.raises(ValueError, match="kind.*numeric.*categorical.*" + str(bundle_dir7)):
+    with pytest.raises(ValueError, match="kind.*numeric.*categorical.*" + re.escape(str(bundle_dir7))):
         load_bundle(bundle_dir7)
 
 

@@ -1,12 +1,24 @@
 [theme]
-primaryColor = "#4f46e5"
-backgroundColor = "#f8fafc"
-secondaryBackgroundColor = "#ffffff"
-textColor = "#0f172a"
-font = "sans serif"
+base = "light"
+primaryColor = "#3878d4"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f5f7fa"
+textColor = "#263143"
+font = "Retention Inter, sans-serif"
+baseFontSize = 14
+baseRadius = "small"
+borderColor = "#e9ecf0"
+showSidebarBorder = true
+
+[theme.sidebar]
+backgroundColor = "#fafbfc"
+secondaryBackgroundColor = "#f0f3f7"
+textColor = "#465367"
+primaryColor = "#3878d4"
 
 [client]
 showErrorDetails = false
+toolbarMode = "viewer"
 
 [ui]
 hideTopBar = false

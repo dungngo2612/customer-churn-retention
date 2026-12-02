@@ -1,0 +1,42 @@
+{
+  "name": "giu-chan-khach-hang",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Giao diện desktop cho dự án dự đoán và giữ chân khách hàng hiện có",
+  "author": "Customer Churn Retention project",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check electron/main.cjs && node --check electron/backend.cjs && node --check web/app.js && node --check web/theme.js",
+    "pack": "electron-builder --dir",
+    "dist:win": "electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "45.6.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "electronDist": "node_modules/electron/dist",
+    "appId": "vn.churnretention.desktop",
+    "productName": "Giữ chân khách hàng",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "README.md",
+      "THAM-KHAO.md",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "Giu-chan-khach-hang-Setup-${version}.${ext}"
+    }
+  }
+}
