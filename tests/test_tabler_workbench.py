@@ -268,3 +268,42 @@ def test_solver_failure_preserves_scenario_and_saved_state(client, bench, monkey
     assert after['budgeted'] == before['budgeted']
     assert after['optimization']['status'] == 'optimal'
     assert not bench.state_file.exists()
+
+
+def test_segment_filters_sorting_and_approval_visibility(client, bench):
+    bench.customers.loc[0, 'InternetService'] = 'Fiber optic'
+    bench.customers.loc[0, 'TechSupport'] = 'Yes'
+    bench.customers.loc[0, 'PaymentMethod'] = 'Credit card (automatic)'
+    bench.customers.loc[0, 'MonthlyCharges'] = 120.0
+    bench.customers.loc[1, 'tenure'] = 2
+    bench.predictions.loc[1, 'churn_prob'] = 0.95
+    bench._cache_key = None
+
+    overview = client.get('/api/overview').json()
+    risk_counts = {r['key']: r['count'] for r in overview['risk_distribution']}
+    assert risk_counts == {'high': 23, 'medium': 0, 'low': 0}
+    assert overview['approved_count'] == 0
+
+    assert client.get('/api/customers?internet=Fiber%20optic').json()['total'] == 1
+    assert client.get('/api/customers?tech_support=Yes').json()['total'] == 1
+    assert client.get('/api/customers?payment=Credit%20card%20(automatic)').json()['total'] == 1
+    assert client.get('/api/customers?sort=charges_desc').json()['items'][0]['customerID'] == 'C[00]'
+    assert client.get('/api/customers?sort=risk_desc').json()['items'][0]['customerID'] == 'C[01]'
+    assert client.get('/api/customers?sort=tenure_asc').json()['items'][0]['customerID'] == 'C[01]'
+    assert client.get('/api/customers?sort=bad').status_code == 422
+
+    assert client.post('/api/customers/C%5B00%5D/approve', json={'version': overview['version'], 'action_code': 'A3'}).status_code == 200
+    approved_page = client.get('/api/customers?approval=approved').json()
+    assert approved_page['total'] == 1 and approved_page['approval_count'] == 1
+    assert approved_page['items'][0]['customerID'] == 'C[00]' and approved_page['items'][0]['approved'] is True
+    assert client.get('/api/customers?approval=pending').json()['total'] == 22
+
+    saved = client.post('/api/campaigns', json={'name': 'Test v7', 'request_id': str(uuid.uuid4()), 'version': overview['version']}).json()
+    detail = client.get('/api/campaigns/' + saved['id']).json()
+    assert detail['assumptions']['approved_count'] == 1
+    assert detail['assumptions']['margin'] == 0.5 and detail['assumptions']['horizon_months'] == 12
+    assert detail['package_counts']['A3'] == 23
+
+    assert client.delete('/api/customers/C%5B00%5D/approve').json()['approved'] is False
+    assert client.get('/api/customers?approval=approved').json()['total'] == 0
+    assert 'bao-cao-tham-khao-khong-gioi-han.md' in client.get('/api/report?scope=unrestricted').headers['content-disposition']

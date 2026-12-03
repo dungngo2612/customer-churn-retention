@@ -251,17 +251,28 @@ class Workbench:
                          "net": float(subset["net_value"].sum())})
         return rows
 
+    def _approved_ids(self) -> set[str]:
+        return {cid for cid, item in self._approvals.items() if item.get("version") == self.version}
+
     def overview(self):
         rec, alloc = self.calculate()
         selected = rec[rec["action_code"] != "A0"]
         contact = sum(int((selected["action_code"] == a.code).sum()) * a.contact_cost
                       for a in self.scenario.configured_actions() if not a.is_no_action)
         unrestricted = totals(rec)
+        probs = alloc["churn_prob"]
+        risk_distribution = [
+            {"key": "high", "label": "Cao (> 70%)", "count": int((probs > .7).sum())},
+            {"key": "medium", "label": "Trung bình (40–70%)", "count": int(probs.between(.4, .7).sum())},
+            {"key": "low", "label": "Thấp (< 40%)", "count": int((probs < .4).sum())},
+        ]
         return clean({
             "version": self.version, "dataset": self.dataset_name, "rows": len(self.customers),
             "model_version": self.model_version, "is_test_data": self.is_test_data,
             "scenario": self.scenario.model_dump(), "unrestricted": unrestricted,
             "budgeted": {**totals(alloc), "limit": self.scenario.budget},
+            "approved_count": len(self._approved_ids()),
+            "risk_distribution": risk_distribution,
             "optimization": alloc.attrs["optimization"],
             "breakdown": self.breakdown(rec), "budget_breakdown": self.breakdown(alloc),
             "cashflow": {"benefit": unrestricted["benefit"], "contact": contact,
@@ -270,7 +281,9 @@ class Workbench:
             "action_names": {a.code: a.name for a in self.scenario.configured_actions()},
         })
 
-    def filtered_customers(self, *, search="", action="interventions", risk="all", contract="all", scope="budgeted"):
+    def filtered_customers(self, *, search="", action="interventions", risk="all", contract="all",
+                           internet="all", tech_support="all", payment="all", approval="all",
+                           sort="rank", scope="budgeted"):
         rec, alloc = self.calculate()
         result = (alloc if scope == "budgeted" else rec).merge(
             self.customers, on="customerID", how="left", validate="one_to_one")
@@ -284,6 +297,22 @@ class Workbench:
         elif risk == "medium": result = result[result["churn_prob"].between(.4, .7)]
         elif risk == "low": result = result[result["churn_prob"] < .4]
         if contract != "all": result = result[result["Contract"] == contract]
+        if internet != "all": result = result[result["InternetService"] == internet]
+        if tech_support != "all": result = result[result["TechSupport"] == tech_support]
+        if payment != "all": result = result[result["PaymentMethod"] == payment]
+        approved_ids = self._approved_ids()
+        if approval == "approved":
+            result = result[result["customerID"].isin(approved_ids)]
+        elif approval == "pending":
+            result = result[~result["customerID"].isin(approved_ids)]
+        if sort == "risk_desc":
+            result = result.sort_values(["churn_prob", "net_value"], ascending=[False, False])
+        elif sort == "net_desc":
+            result = result.sort_values(["net_value", "churn_prob"], ascending=[False, False])
+        elif sort == "charges_desc":
+            result = result.sort_values(["MonthlyCharges", "churn_prob"], ascending=[False, False])
+        elif sort == "tenure_asc":
+            result = result.sort_values(["tenure", "churn_prob"], ascending=[True, False])
         return result
 
     def customer_page(self, *, page=1, page_size=10, **filters):
@@ -292,7 +321,11 @@ class Workbench:
         page = min(max(1, page), pages)
         start = (page - 1) * page_size
         columns = ["rank", "customerID", "action_code", "action_name", "churn_prob", "MonthlyCharges", "Contract", "tenure", "proxy_value", "cost", "benefit", "net_value", "breakeven_prob", "churn_prob_after"]
-        return {"items": records(frame.iloc[start:start + page_size][columns]), "total": len(frame),
+        approved_ids = self._approved_ids()
+        items = records(frame.iloc[start:start + page_size][columns])
+        for item in items:
+            item["approved"] = item["customerID"] in approved_ids
+        return {"items": items, "total": len(frame), "approval_count": len(approved_ids),
                 "page": page, "pages": pages, "page_size": page_size, "version": self.version}
 
     def customer_detail(self, customer_id):
@@ -353,6 +386,11 @@ class Workbench:
                         "created_at": datetime.now(timezone.utc).isoformat()}
             self._approvals[customer_id] = approval
             return approval
+
+    def unapprove(self, customer_id):
+        with self.lock:
+            self._approvals.pop(customer_id, None)
+            return {"customer_id": customer_id, "approved": False, "approval_count": len(self._approved_ids())}
 
     def analysis(self):
         self.ensure_loaded()
@@ -442,15 +480,26 @@ class Workbench:
                       "budget": campaign.budget, "created_at": campaign.created_at,
                       "dataset": campaign.dataset_id, "model_version": campaign.model_version,
                       "objective": campaign.assumptions.get("objective", "profit"),
+                      "assumptions": {
+                          "margin": campaign.assumptions.get("margin"),
+                          "horizon_months": campaign.assumptions.get("horizon_months"),
+                          "approved_count": len(campaign.assumptions.get("approved_customer_ids", [])),
+                      },
                       "summary": campaign.results.get("summary", {})})
 
     def campaign_page(self, campaign_id, page=1, page_size=10):
         campaign = campaigns.get_campaign(campaign_id, self.repo())
         frame = campaigns.export_campaign_dataframe(campaign_id, self.repo())
         frame = frame[frame["action_code"] != "A0"]
+        package_counts = {code: int((frame["action_code"] == code).sum()) for code in ("A1", "A2", "A3")}
+        approved_ids = set(campaign.assumptions.get("approved_customer_ids", []))
         pages = max(1, math.ceil(len(frame) / page_size))
         page = min(max(1, page), pages)
-        return {**self.campaign_record(campaign), "items": records(frame.iloc[(page-1)*page_size:page*page_size]),
+        items = records(frame.iloc[(page-1)*page_size:page*page_size])
+        for item in items:
+            item["approved"] = item.get("customer_id") in approved_ids
+        return {**self.campaign_record(campaign), "items": items,
+                "package_counts": package_counts,
                 "page": page, "pages": pages, "total": len(frame)}
 
     def export_customers(self, **filters):

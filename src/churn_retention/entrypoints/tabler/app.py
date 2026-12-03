@@ -77,18 +77,34 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
     def scenario(body: Scenario):
         return service.update_scenario(body)
 
-    def filters(search="", action="interventions", risk="all", contract="all", scope="budgeted"):
-        if action not in {"all", "interventions", "A0", "A1", "A2", "A3"} or risk not in {"all", "high", "medium", "low"} or scope not in {"unrestricted", "budgeted"}:
+    def filters(search="", action="interventions", risk="all", contract="all",
+                internet="all", tech_support="all", payment="all", approval="all",
+                sort="rank", scope="budgeted"):
+        if (action not in {"all", "interventions", "A0", "A1", "A2", "A3"}
+                or risk not in {"all", "high", "medium", "low"}
+                or approval not in {"all", "approved", "pending"}
+                or sort not in {"rank", "risk_desc", "net_desc", "charges_desc", "tenure_asc"}
+                or scope not in {"unrestricted", "budgeted"}):
             raise ValueError("Bộ lọc chưa hợp lệ. Hãy chọn lại trong danh sách.")
-        return dict(search=search, action=action, risk=risk, contract=contract, scope=scope)
+        return dict(search=search, action=action, risk=risk, contract=contract,
+                    internet=internet, tech_support=tech_support, payment=payment,
+                    approval=approval, sort=sort, scope=scope)
 
     @app.get("/api/customers")
-    def customers(page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=50), search: str = "", action: str = "interventions", risk: str = "all", contract: str = "all", scope: str = "budgeted"):
-        return service.customer_page(page=page, page_size=page_size, **filters(search, action, risk, contract, scope))
+    def customers(page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=50),
+                  search: str = "", action: str = "interventions", risk: str = "all", contract: str = "all",
+                  internet: str = "all", tech_support: str = "all", payment: str = "all",
+                  approval: str = "all", sort: str = "rank", scope: str = "budgeted"):
+        return service.customer_page(page=page, page_size=page_size,
+                                     **filters(search, action, risk, contract, internet, tech_support, payment, approval, sort, scope))
 
     @app.get("/api/customers/export")
-    def customer_export(search: str = "", action: str = "interventions", risk: str = "all", contract: str = "all", scope: str = "budgeted"):
-        return csv_response(service.export_customers(**filters(search, action, risk, contract, scope)), "khach-hang-giu-chan.csv")
+    def customer_export(search: str = "", action: str = "interventions", risk: str = "all", contract: str = "all",
+                        internet: str = "all", tech_support: str = "all", payment: str = "all",
+                        approval: str = "all", sort: str = "rank", scope: str = "budgeted"):
+        return csv_response(service.export_customers(
+            **filters(search, action, risk, contract, internet, tech_support, payment, approval, sort, scope)),
+            "khach-hang-giu-chan.csv")
 
     @app.get("/api/customers/{customer_id}")
     def customer_detail(customer_id: str):
@@ -97,6 +113,10 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
     @app.post("/api/customers/{customer_id}/approve")
     def approve(customer_id: str, body: VersionRequest):
         return service.approve(customer_id, body.version, body.action_code)
+
+    @app.delete("/api/customers/{customer_id}/approve")
+    def unapprove(customer_id: str):
+        return service.unapprove(customer_id)
 
     @app.get("/api/analysis")
     def analysis():
@@ -143,8 +163,9 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
             text += f"- {action['code']}: liên hệ {action['contact_cost']} USD; ưu đãi {action['offer_cost']} USD; tỷ lệ chấp nhận {action['acceptance_rate']:.1%}; giảm rủi ro khi chấp nhận {action['efficacy']:.1%}.\n"
         text += "\n## Công thức và cách hiểu\n\nV = Cước tháng × Kỳ hạn × Biên lợi nhuận; C = Liên hệ + u × Ưu đãi; r = u × e; B = p × r × V; ΔEV = B − C; ROI = ΔEV / C; p sau = p × (1 − r); p hòa vốn = C / (r × V).\n\n"
         text += "Đây là kết quả mô phỏng theo giả định, chưa phải lợi nhuận thực thu hoặc CLV đo lường. Phân bổ dùng quy hoạch nguyên tuyến tính (ILP) tìm nghiệm tối ưu toàn cục tối đa hóa tổng ΔEV trong ngân sách. A0 trong phương án ngân sách còn có thể do hết ngân sách. Báo cáo không thực hiện phê duyệt hay gửi ưu đãi.\n"
+        filename = "bao-cao-giu-chan.md" if scope == "budgeted" else "bao-cao-tham-khao-khong-gioi-han.md"
         return Response(text.encode("utf-8-sig"), media_type="text/markdown; charset=utf-8",
-                        headers={"Content-Disposition": 'attachment; filename="bao-cao-giu-chan.md"'})
+                        headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
     @app.get("/api/campaigns")
     def campaign_list():
