@@ -10,6 +10,7 @@ readme = "README.md"
 requires-python = ">=3.12,<3.15"
 dependencies = [
     "pandas>=2.2,<4",
+    "scipy>=1.11,<2",
     "scikit-learn>=1.5,<2",
     "catboost>=1.2,<2",
     "shap>=0.53,<1",

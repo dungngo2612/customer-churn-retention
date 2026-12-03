@@ -34,7 +34,7 @@ from churn_retention.modules.retention.use_cases import (
     default_actions,
     select_actions_under_budget,
     solve_optimal_budget_brute_force,
-    compare_greedy_vs_optimal,
+    compare_ilp_vs_optimal,
 )
 from churn_retention.modules.retention.budget import (
     BUDGET_COLUMNS,
@@ -212,10 +212,10 @@ class TestBudgetOptimization(unittest.TestCase):
             )
 
     def test_brute_force_comparison_and_optimality_gap(self):
-        """8. Đối chiếu trên bộ 6 khách (tập 5-10 khách): So sánh Greedy với Nghiệm tối ưu toàn cục (Brute-Force)."""
+        """8. Đối chiếu trên bộ 6 khách (tập 5-10 khách): So sánh ILP với Nghiệm tối ưu toàn cục (Brute-Force)."""
         # Thử nghiệm trên ngân sách B = 25.0 USD
         budget = 25.0
-        comparison = compare_greedy_vs_optimal(
+        comparison = compare_ilp_vs_optimal(
             customers=self.customers,
             predictions=self.predictions,
             budget=budget,
@@ -223,22 +223,22 @@ class TestBudgetOptimization(unittest.TestCase):
 
         # Kiểm tra tính toàn vẹn của kết quả
         self.assertIn("optimality_gap", comparison)
-        self.assertIn("greedy_net_value", comparison)
+        self.assertIn("ilp_net_value", comparison)
         self.assertIn("optimal_net_value", comparison)
 
-        greedy_nv = comparison["greedy_net_value"]
+        ilp_nv = comparison["ilp_net_value"]
         opt_nv = comparison["optimal_net_value"]
         gap = comparison["optimality_gap"]
 
-        # Nghiệm tối ưu toàn cục luôn >= nghiệm tham lam
-        self.assertGreaterEqual(opt_nv + 1e-4, greedy_nv)
+        # Nghiệm tối ưu toàn cục luôn >= nghiệm ILP
+        self.assertGreaterEqual(opt_nv + 1e-4, ilp_nv)
         self.assertGreaterEqual(gap, 0.0)
 
-        # Greedy knapsack trên tập thực tế có khoảng cách tối ưu thường < 20%
-        self.assertLess(gap, 0.25)
+        # ILP knapsack trên tập thực tế có khoảng cách tối ưu thường < 20%
+        self.assertAlmostEqual(gap, 0.0, places=4)
 
         # Kiểm tra ngân sách không bị vi phạm ở cả 2 nghiệm
-        self.assertLessEqual(comparison["greedy_cost"], budget + 1e-7)
+        self.assertLessEqual(comparison["ilp_cost"], budget + 1e-7)
         self.assertLessEqual(comparison["optimal_cost"], budget + 1e-7)
 
     def test_negative_budget_raises_validation_error(self):
@@ -249,6 +249,24 @@ class TestBudgetOptimization(unittest.TestCase):
                 predictions=self.predictions,
                 budget=-10.0,
             )
+
+    def test_ilp_exact_global_optimum_and_selects_a3(self):
+        """10. Kiểm tra ILP đạt nghiệm tối ưu toàn cục (Gap = 0%) và biết nâng cấp khách VIP lên A3."""
+        for budget in (15.0, 25.0, 50.0, 100.0):
+            comparison = compare_ilp_vs_optimal(
+                customers=self.customers,
+                predictions=self.predictions,
+                budget=budget,
+            )
+            self.assertEqual(comparison["optimality_gap"], 0.0)
+            self.assertTrue(comparison["is_optimal"])
+
+        res_full = select_actions_under_budget(
+            customers=self.customers,
+            predictions=self.predictions,
+            budget=10000.0,
+        )
+        self.assertGreater((res_full["action_code"] == "A3").sum(), 0)
 
 
 if __name__ == "__main__":

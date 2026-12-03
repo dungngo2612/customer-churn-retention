@@ -124,6 +124,7 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
         for label, key in (("Chi phí kỳ vọng", "cost"), ("Lợi ích gộp kỳ vọng", "benefit"), ("Giá trị ròng kỳ vọng", "net")):
             text += f"- {label}: {summary[key]:,.2f} USD.\n"
         text += "- ROI: " + (f"{summary['roi']:.2%}" if summary["roi"] is not None else "Không xác định (chi phí bằng 0)") + ".\n\n"
+        text += f"Bộ giải kế hoạch hiện tại: {overview['optimization']['solver']} · Trạng thái: {overview['optimization']['status']} · MIP gap: {overview['optimization']['mip_gap']}.\n\n"
         text += "| Gói | Tên | Khách | Chi phí (USD) | Giá trị ròng (USD) |\n|---|---|---:|---:|---:|\n"
         for row in breakdown:
             text += f"| {row['code']} | {row['name']} | {row['count']} | {row['cost']:.2f} | {row['net']:.2f} |\n"
@@ -131,7 +132,7 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
         for action in scenario["actions"]:
             text += f"- {action['code']}: liên hệ {action['contact_cost']} USD; ưu đãi {action['offer_cost']} USD; tỷ lệ chấp nhận {action['acceptance_rate']:.1%}; giảm rủi ro khi chấp nhận {action['efficacy']:.1%}.\n"
         text += "\n## Công thức và cách hiểu\n\nV = Cước tháng × Kỳ hạn × Biên lợi nhuận; C = Liên hệ + u × Ưu đãi; r = u × e; B = p × r × V; ΔEV = B − C; ROI = ΔEV / C; p sau = p × (1 − r); p hòa vốn = C / (r × V).\n\n"
-        text += "Đây là kết quả mô phỏng theo giả định, chưa phải lợi nhuận thực thu hoặc CLV đo lường. Phân bổ dùng thuật toán tham lam ΔEV/C, không bảo đảm tối ưu toàn cục. A0 trong phương án ngân sách còn có thể do hết ngân sách. Báo cáo không thực hiện phê duyệt hay gửi ưu đãi.\n"
+        text += "Đây là kết quả mô phỏng theo giả định, chưa phải lợi nhuận thực thu hoặc CLV đo lường. Phân bổ dùng quy hoạch nguyên tuyến tính (ILP) tìm nghiệm tối ưu toàn cục tối đa hóa tổng ΔEV trong ngân sách. A0 trong phương án ngân sách còn có thể do hết ngân sách. Báo cáo không thực hiện phê duyệt hay gửi ưu đãi.\n"
         return Response(text.encode("utf-8-sig"), media_type="text/markdown; charset=utf-8",
                         headers={"Content-Disposition": 'attachment; filename="bao-cao-giu-chan.md"'})
 

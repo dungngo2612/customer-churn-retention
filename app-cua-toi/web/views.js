@@ -125,7 +125,8 @@ async function budget(token) {
       <dl><div class="detail-row"><dt>Ngân sách còn lại</dt><dd>${money(Math.max(0,s.budget-t.cost),2)}</dd></div>
         <div class="detail-row"><dt>Tỷ lệ sử dụng</dt><dd>${percent(s.budget ? t.cost/s.budget : 0)}</dd></div></dl>
       ${button('Điều chỉnh kịch bản','sliders','data-open-scenario')}</div>`) +
-    card('Phương án theo gói','Mỗi khách được chọn tối đa một gói; A0 là chưa chọn gói trả phí.',packageTable(o.budget_breakdown,t.eligible)) + `</div>` +
+    card('Phương án theo gói','ILP (HiGHS) · Tối đa hóa tổng giá trị ròng kỳ vọng. Mỗi khách tối đa một gói; A0 là chưa chọn gói trả phí.',packageTable(o.budget_breakdown,t.eligible),
+      '<span class="tag tag-teal">Đã chứng nhận tối ưu</span>') + `</div>` +
     `<details class="card compact-details section-gap" id="budget-preview"><summary>${icon('users')} Xem nhanh khách được chọn giữ chân
       <span class="tag tag-teal">${number(t.selected)} khách</span><span class="chevron">${icon('down')}</span></summary>
       <div class="card-body"><p class="form-hint mb-0">${t.selected ? `Hiển thị ${Math.min(10,t.selected)} khách đầu tiên của kế hoạch. Tìm kiếm, lọc và xem toàn bộ danh sách tại trang Khách hàng.` : 'Chưa có khách được chọn trong kế hoạch hiện tại.'}</p></div>
@@ -206,7 +207,7 @@ async function dataPage(token) {
     `<div class="card-body"><dl><div class="detail-row"><dt>Biên lợi nhuận</dt><dd>${percent(o.scenario.margin)}</dd></div>
       <div class="detail-row"><dt>Kỳ hạn</dt><dd>${o.scenario.horizon_months} tháng</dd></div>
       <div class="detail-row"><dt>Ngân sách</dt><dd>${money(o.scenario.budget)}</dd></div>
-      <div class="detail-row"><dt>Phiên bản giao diện</dt><dd>demo-06_01 · Ocean Depths</dd></div></dl>
+      <div class="detail-row"><dt>Phiên bản giao diện</dt><dd>demo-06_03 · Ocean Depths (ILP)</dd></div></dl>
       ${button('Sửa kịch bản','sliders','data-open-scenario')}
       <p class="form-hint mt-3">Tỷ lệ chấp nhận và hiệu quả gói là giả định mô phỏng. Các chiến dịch đã lưu giữ nguyên kết quả của lần lưu đó.</p></div>`) + `</div>` +
     card('Lịch sử chạy dự báo','Lưu kết quả dự báo theo từng lần xử lý dữ liệu.',

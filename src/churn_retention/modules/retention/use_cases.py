@@ -318,7 +318,7 @@ def select_actions_under_budget(
     margin: float = 0.50,
     horizon_months: int = 12,
 ) -> pd.DataFrame:
-    """Tối ưu phân bổ hành động giữ chân dưới ràng buộc ngân sách B (Greedy Heuristic)."""
+    """Tối ưu toàn cục phân bổ hành động giữ chân dưới ràng buộc ngân sách B (ILP)."""
     from churn_retention.modules.retention.budget import (
         select_actions_under_budget as _select,
     )
@@ -354,7 +354,7 @@ def solve_optimal_budget_brute_force(
     )
 
 
-def compare_greedy_vs_optimal(
+def compare_ilp_vs_optimal(
     customers: pd.DataFrame,
     predictions: pd.DataFrame,
     budget: float,
@@ -362,9 +362,9 @@ def compare_greedy_vs_optimal(
     margin: float = 0.50,
     horizon_months: int = 12,
 ) -> dict:
-    """Đối chiếu giải pháp Tham lam với Nghiệm tối ưu toàn cục (Brute-force)."""
+    """Đối chiếu nghiệm ILP với Nghiệm tối ưu toàn cục (Brute-force)."""
     from churn_retention.modules.retention.budget import (
-        compare_greedy_vs_optimal as _compare,
+        compare_ilp_vs_optimal as _compare,
     )
     return _compare(
         customers=customers,

@@ -19,7 +19,7 @@ from churn_retention.adapters.database.campaigns.repository import SqliteCampaig
 from churn_retention.modules.campaigns import use_cases as campaigns
 from churn_retention.modules.campaigns.models import CampaignStatus
 from churn_retention.modules.datasets.validate import validate_dataset
-from churn_retention.modules.retention.budget import select_actions_under_budget
+from churn_retention.modules.retention.budget import ALLOCATION_VERSION, select_actions_under_budget
 from churn_retention.modules.retention.service_advisor import (
     FEATURE_LABELS_VI, build_service_advisory, service_channel_for_customer,
     summarize_extended_services,
@@ -210,7 +210,7 @@ class Workbench:
     def calculate(self):
         self.ensure_loaded()
         with self.lock:
-            key = self.scenario.model_dump_json()
+            key = ALLOCATION_VERSION + self.scenario.model_dump_json()
             if self._cache_key != key:
                 actions = self.scenario.configured_actions()
                 self._rec = recommend(self.customers, self.predictions, actions, self.scenario.margin, self.scenario.horizon_months)
@@ -257,6 +257,7 @@ class Workbench:
             "model_version": self.model_version, "is_test_data": self.is_test_data,
             "scenario": self.scenario.model_dump(), "unrestricted": unrestricted,
             "budgeted": {**totals(alloc), "limit": self.scenario.budget},
+            "optimization": alloc.attrs["optimization"],
             "breakdown": self.breakdown(rec), "budget_breakdown": self.breakdown(alloc),
             "cashflow": {"benefit": unrestricted["benefit"], "contact": contact,
                          "offers": unrestricted["cost"] - contact, "net": unrestricted["net"]},
@@ -406,7 +407,8 @@ class Workbench:
             saved = campaigns.create_campaign(
                 name=name.strip(), dataset_id=self.dataset_name, model_version=self.model_version,
                 scoring_run_id=f"scoring-run-{self.model_version}", budget=self.scenario.budget,
-                assumptions={"margin": self.scenario.margin, "horizon_months": self.scenario.horizon_months,
+                assumptions={"optimization": alloc.attrs["optimization"],
+                             "margin": self.scenario.margin, "horizon_months": self.scenario.horizon_months,
                              "actions": [a.code for a in self.scenario.configured_actions()],
                              "action_parameters": self.scenario.model_dump()["actions"],
                              "approved_customer_ids": [cid for cid, approval in self._approvals.items()

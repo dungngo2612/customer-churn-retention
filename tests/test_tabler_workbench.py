@@ -177,11 +177,11 @@ def test_malformed_charges_not_silently_zeroed(bench):
 
 def test_detail_action_options_and_approval_version(client):
     d = client.get('/api/customers/C%5B00%5D').json()
-    assert d['recommendation']['action_code'] == 'A2'
+    assert d['recommendation']['action_code'] == 'A3'
     assert d['individual_recommendation']['action_code'] == 'A3'
     assert len(d['options']) == 4 and d['advisory']['call_script']
-    assert client.post('/api/customers/C%5B00%5D/approve', json={'version':'old','action_code':'A2'}).status_code == 422
-    assert client.post('/api/customers/C%5B00%5D/approve', json={'version':d['version'],'action_code':'A2'}).status_code == 200
+    assert client.post('/api/customers/C%5B00%5D/approve', json={'version':'old','action_code':'A3'}).status_code == 422
+    assert client.post('/api/customers/C%5B00%5D/approve', json={'version':d['version'],'action_code':'A3'}).status_code == 200
 
 
 def test_scenario_persists_and_prepared_csv_does_not_export(bench):

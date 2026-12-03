@@ -1,161 +1,107 @@
-"""Budget-constrained retention policy optimization module.
-
-Mô đun tối ưu hóa phân bổ hành động can thiệp giữ chân khách hàng dưới ràng buộc ngân sách.
-
-BẢN CHẤT TOÁN HỌC & TÍNH CHẤT XẤP XỈ:
-------------------------------------
-Bài toán chọn hành động giữ chân dưới ngân sách B với mỗi khách hàng nhận tối đa một
-hành động can thiệp thuộc lớp bài toán Ba-lô đa lựa chọn (Multiple-Choice Knapsack Problem - MCKP).
-Đây là bài toán thuộc lớp NP-hard.
-
-Phương pháp giải:
-1. Thuật toán Tham lam (Greedy Knapsack Heuristic):
-   - ĐÂY LÀ PHƯƠNG ÁN XẤP XỈ (heuristic approximation), đảm bảo thời gian chạy O(N log N)
-     và khả thi trên tập dữ liệu lớn hàng chục nghìn khách hàng.
-   - Sắp xếp các cặp (khách hàng, hành động) theo thứ tự ưu tiên:
-     + Cặp có chi phí C = 0 và lợi ích ΔEV > 0 được chọn ngay lập tức (không chia cho 0).
-     + Cặp có C > 0 được sắp theo tỷ số lợi ích trên chi phí (efficiency_ratio = ΔEV / C) giảm dần.
-   - Duyệt tuần tự: nếu khách chưa được gán hành động và tổng chi phí tích lũy + C <= B,
-     gán hành động đó cho khách.
-   - Khách hàng không được can thiệp (hoặc không có hành động nào có ΔEV > 0) được gán về
-     phương án cơ sở A0 (Không can thiệp, C = 0, ΔEV = 0).
-
-2. Phương pháp Duyệt vét cạn (Brute-Force Optimal Solver):
-   - Dùng cho tập mẫu nhỏ (5 đến 10 khách hàng) để tìm nghiệm tối ưu toàn cục thực sự.
-   - Đo lường Khoảng cách tối ưu (Optimality Gap):
-       Optimality Gap = (ΔEV_opt - ΔEV_greedy) / ΔEV_opt  (nếu ΔEV_opt > 0)
-     để đối chiếu và kiểm chứng chất lượng nghiệm của thuật toán tham lam.
-"""
-
+"""Budget allocation by binary ILP (SciPy/HiGHS); brute force is a small-case oracle."""
 from __future__ import annotations
 
 import itertools
-from typing import Dict, List, Optional, Sequence, Tuple
+import math
+import time
+from typing import List, Optional, Sequence, Tuple
+
+import numpy as np
 import pandas as pd
+from scipy.optimize import Bounds, LinearConstraint, milp
+from scipy.sparse import coo_matrix
 
-from churn_retention.modules.retention.policy import (
-    RetentionPolicy,
-    compute_proxy_clv,
-)
 from churn_retention.modules.retention.use_cases import (
-    ActionConfig,
-    ValidationError,
-    default_actions,
-    evaluate_actions,
+    ActionConfig, ValidationError, evaluate_actions,
 )
 
-BUDGET_COLUMNS = [
-    "rank",
-    "customerID",
-    "action_code",
-    "action_name",
-    "churn_prob",
-    "proxy_value",
-    "cost",
-    "benefit",
-    "net_value",
-    "breakeven_prob",
-    "churn_prob_after",
-    "efficiency_ratio",
-]
+ALLOCATION_VERSION = "ilp-highs-v1"
+BUDGET_COLUMNS = ["rank", "customerID", "action_code", "action_name", "churn_prob",
+                  "proxy_value", "cost", "benefit", "net_value", "breakeven_prob",
+                  "churn_prob_after", "efficiency_ratio"]
 
 
 def select_actions_under_budget(
-    customers: pd.DataFrame,
-    predictions: pd.DataFrame,
-    budget: float,
+    customers: pd.DataFrame, predictions: pd.DataFrame, budget: float,
     actions: Optional[Sequence[ActionConfig]] = None,
-    margin: float = 0.50,
-    horizon_months: int = 12,
+    margin: float = .50, horizon_months: int = 12,
+    *, time_limit: float = 30.0,
 ) -> pd.DataFrame:
-    """Chọn hành động can thiệp cho từng khách hàng theo thuật toán Tham lam dưới ngân sách B.
+    """Maximize total net value with binary choices, one package/customer and a budget.
 
-    Tham số:
-    ---------
-    customers : pd.DataFrame
-        Dữ liệu thuộc tính khách hàng.
-    predictions : pd.DataFrame
-        Bảng xác suất rời bỏ (customer_id, churn_prob).
-    budget : float
-        Ngân sách tối đa B (USD). Phải >= 0.
-    actions : Sequence[ActionConfig] | None
-        Danh sách cấu hình các hành động hợp lệ. Mặc định dùng default_actions().
-    margin : float
-        Biên lợi nhuận đóng góp (0 < margin <= 1). Mặc định 0.50.
-    horizon_months : int
-        Kỳ hạn phân tích (tháng). Mặc định 12.
-
-    Trả về:
-    -------
-    pd.DataFrame: Bảng kết quả phân bổ với các cột trong BUDGET_COLUMNS.
+    Only a solver-certified optimum is returned (within floating-point tolerances).
+    On timeout/failure no provisional plan is published. No heuristic fallback.
+    Costs retain their original precision; displayed rounding is not optimization.
     """
-    if budget < 0:
-        raise ValidationError(f"Ngân sách (budget) không được âm, nhận {budget}")
-
+    if not math.isfinite(budget) or budget < 0:
+        raise ValidationError("Ngân sách phải hữu hạn và không âm.")
+    if not math.isfinite(time_limit) or time_limit <= 0:
+        raise ValidationError("Thời gian giải phải hữu hạn và dương.")
+    started = time.perf_counter()
     options = evaluate_actions(customers, predictions, actions, margin, horizon_months)
     if options.empty:
-        return pd.DataFrame(columns=BUDGET_COLUMNS)
-
-    # 1. Lọc các cặp (khách, hành động) có lợi ích ròng dương (ΔEV > 0) và không phải A0
-    cand = options[(~options["is_no_action"]) & (options["net_value"] > 0)].copy()
-
-    # 2. Tính tỷ số lợi ích trên chi phí (efficiency_ratio)
-    def _compute_ratio(row: pd.Series) -> float:
-        cost = float(row["cost"])
-        nv = float(row["net_value"])
-        if cost <= 0:
-            return float("inf")
-        return round(nv / cost, 6)
-
+        empty_frame = pd.DataFrame(columns=BUDGET_COLUMNS)
+        empty_frame.attrs["optimization"] = {
+            "algorithm": ALLOCATION_VERSION, "solver": "SciPy / HiGHS",
+            "status": "optimal", "mip_gap": 0.0, "nodes": 0,
+            "seconds": round(time.perf_counter()-started, 4),
+            "objective": 0.0,
+        }
+        return empty_frame
+    baseline = options.loc[options["is_no_action"].eq(True)].copy()
+    cand = options.loc[options["is_no_action"].eq(False) & (options["net_value"] > 0)].copy()
+    cand = cand.sort_values(["customerID", "action_code"]).reset_index(drop=True)
+    chosen = cand.iloc[:0]
+    gap = 0.0
+    nodes = 0
     if not cand.empty:
-        cand["efficiency_ratio"] = cand.apply(_compute_ratio, axis=1)
-        cand["is_zero_cost"] = cand["cost"] <= 0
-
-        # Sắp xếp theo thứ tự ưu tiên:
-        # a. Chi phí 0 và ΔEV > 0 lên đầu
-        # b. Tỷ số ΔEV / C giảm dần
-        # c. Giá trị ròng ΔEV giảm dần (tie-breaker)
-        # d. Chi phí C tăng dần (ưu tiên phương án rẻ hơn nếu cùng ΔEV)
-        # e. customerID, action_code để đảm bảo tính tất định
-        cand = cand.sort_values(
-            by=["is_zero_cost", "efficiency_ratio", "net_value", "cost", "customerID", "action_code"],
-            ascending=[False, False, False, True, True, True],
-        ).reset_index(drop=True)
-
-    # 3. Duyệt tham lam: mỗi khách tối đa 1 hành động, tổng chi phí không vượt B
-    assigned: Dict[str, dict] = {}
-    current_cost = 0.0
-
-    if not cand.empty:
-        for _, row in cand.iterrows():
-            cid = row["customerID"]
-            c = float(row["cost"])
-            if cid not in assigned:
-                if c <= 0:
-                    assigned[cid] = row.to_dict()
-                elif current_cost + c <= budget + 1e-9:
-                    assigned[cid] = row.to_dict()
-                    current_cost += c
-
-    # 4. Những khách chưa được can thiệp (hoặc hết ngân sách) gán về phương án cơ sở A0
-    baseline = options[options["is_no_action"]].copy()
-    baseline["efficiency_ratio"] = 0.0
-
-    assigned_rows = list(assigned.values())
-    unassigned_cids = set(options["customerID"]) - set(assigned.keys())
-    unassigned_rows = baseline[baseline["customerID"].isin(unassigned_cids)].to_dict("records")
-
-    all_rows = assigned_rows + unassigned_rows
-    result = pd.DataFrame(all_rows)
-
-    # Sắp xếp bảng kết quả: các khách được can thiệp xếp trên (theo ratio/ΔEV), A0 xếp dưới
-    result = result.sort_values(
-        by=["is_no_action", "efficiency_ratio", "net_value", "customerID"],
-        ascending=[True, False, False, True],
-    ).reset_index(drop=True)
-
-    result["rank"] = range(1, len(result) + 1)
-    return result[BUDGET_COLUMNS]
+        costs = cand["cost"].to_numpy(dtype=float)
+        values = cand["net_value"].to_numpy(dtype=float)
+        if not np.isfinite(costs).all() or not np.isfinite(values).all():
+            raise ValidationError("Chi phí hoặc giá trị kỳ vọng không hữu hạn.")
+        groups, ids = pd.factorize(cand["customerID"], sort=True)
+        n = len(cand)
+        # Row 0: total expected cost; other rows: at most one package per customer.
+        matrix = coo_matrix((np.concatenate([costs, np.ones(n)]),
+                            (np.concatenate([np.zeros(n, dtype=int), groups + 1]),
+                             np.tile(np.arange(n), 2))),
+                            shape=(len(ids) + 1, n)).tocsc()
+        result = milp(c=-values, integrality=np.ones(n), bounds=Bounds(0, 1),
+                      constraints=LinearConstraint(matrix, np.full(len(ids)+1, -np.inf),
+                                                   np.r_[budget, np.ones(len(ids))]),
+                      options={"time_limit": time_limit, "mip_rel_gap": 0.0})
+        if result.status != 0 or not result.success or result.x is None:
+            raise ValidationError("ILP chưa chứng nhận được nghiệm tối ưu (hết thời gian hoặc lỗi bộ giải). "
+                                  "Chưa áp dụng kế hoạch mới. Hãy thử lại hoặc giảm số hồ sơ.")
+        x = np.asarray(result.x, dtype=float)
+        if (x.shape != (n,) or not np.isfinite(x).all() or np.any(np.abs(x - np.rint(x)) > 1e-6)
+                or np.any(x < -1e-6) or np.any(x > 1+1e-6)):
+            raise ValidationError("ILP trả về lựa chọn không hợp lệ; chưa áp dụng kế hoạch.")
+        chosen = cand.loc[x > .5].copy()
+        gap = float(getattr(result, "mip_gap", 0) or 0)
+        nodes = int(getattr(result, "mip_node_count", 0) or 0)
+        if gap > 1e-9:
+            raise ValidationError("ILP chưa đóng khoảng cách tối ưu; chưa áp dụng kế hoạch.")
+        if chosen["customerID"].duplicated().any() or float(chosen["cost"].sum()) > budget + 1e-7:
+            raise ValidationError("Nghiệm ILP vi phạm ngân sách hoặc chọn trùng khách; chưa áp dụng kế hoạch.")
+        if result.fun is None or not np.isclose(-result.fun, chosen["net_value"].sum(), rtol=1e-8, atol=1e-7):
+            raise ValidationError("Giá trị mục tiêu ILP không khớp phân bổ; chưa áp dụng kế hoạch.")
+    result_frame = pd.concat([chosen, baseline[~baseline["customerID"].isin(chosen["customerID"])]], ignore_index=True)
+    # Ratio is informational only; allocation is determined by the ILP objective.
+    result_frame["efficiency_ratio"] = [
+        (float("inf") if c == 0 and v > 0 else v/c if c > 0 else 0.0)
+        for c, v in zip(result_frame["cost"], result_frame["net_value"])]
+    result_frame = result_frame.sort_values(["is_no_action", "net_value", "customerID"],
+                                           ascending=[True, False, True]).reset_index(drop=True)
+    result_frame["rank"] = range(1, len(result_frame)+1)
+    result_frame = result_frame[BUDGET_COLUMNS]
+    result_frame.attrs["optimization"] = {
+        "algorithm": ALLOCATION_VERSION, "solver": "SciPy / HiGHS",
+        "status": "optimal", "mip_gap": gap, "nodes": nodes,
+        "seconds": round(time.perf_counter()-started, 4),
+        "objective": float(result_frame["net_value"].sum()),
+    }
+    return result_frame
 
 
 def solve_optimal_budget_brute_force(
@@ -223,17 +169,17 @@ def solve_optimal_budget_brute_force(
     return df_opt[BUDGET_COLUMNS], round(best_net_value, 4)
 
 
-def compute_optimality_gap(greedy_net_value: float, optimal_net_value: float) -> float:
+def compute_optimality_gap(candidate_net_value: float, optimal_net_value: float) -> float:
     """Tính Khoảng cách tối ưu (Optimality Gap).
 
-    Gap = (ΔEV_opt - ΔEV_greedy) / ΔEV_opt nếu ΔEV_opt > 0, ngược lại trả về 0.0.
+    Gap = (ΔEV_opt - ΔEV_candidate) / ΔEV_opt nếu ΔEV_opt > 0, ngược lại trả về 0.0.
     """
     if optimal_net_value <= 1e-9:
         return 0.0
-    return max(0.0, round((optimal_net_value - greedy_net_value) / optimal_net_value, 4))
+    return max(0.0, round((optimal_net_value - candidate_net_value) / optimal_net_value, 4))
 
 
-def compare_greedy_vs_optimal(
+def compare_ilp_vs_optimal(
     customers: pd.DataFrame,
     predictions: pd.DataFrame,
     budget: float,
@@ -241,27 +187,27 @@ def compare_greedy_vs_optimal(
     margin: float = 0.50,
     horizon_months: int = 12,
 ) -> dict:
-    """Đối chiếu nghiệm Tham lam với Nghiệm tối ưu toàn cục trên tập khách hàng nhỏ."""
-    greedy_df = select_actions_under_budget(
+    """Đối chiếu nghiệm ILP với Nghiệm tối ưu toàn cục trên tập khách hàng nhỏ."""
+    ilp_df = select_actions_under_budget(
         customers, predictions, budget, actions, margin, horizon_months
     )
     opt_df, opt_nv = solve_optimal_budget_brute_force(
         customers, predictions, budget, actions, margin, horizon_months
     )
 
-    greedy_nv = float(greedy_df["net_value"].sum()) if not greedy_df.empty else 0.0
-    greedy_cost = float(greedy_df["cost"].sum()) if not greedy_df.empty else 0.0
+    ilp_nv = float(ilp_df["net_value"].sum()) if not ilp_df.empty else 0.0
+    ilp_cost = float(ilp_df["cost"].sum()) if not ilp_df.empty else 0.0
     opt_cost = float(opt_df["cost"].sum()) if not opt_df.empty else 0.0
 
-    gap = compute_optimality_gap(greedy_nv, opt_nv)
+    gap = compute_optimality_gap(ilp_nv, opt_nv)
 
     return {
         "budget": budget,
         "n_customers": len(customers),
-        "greedy_net_value": round(greedy_nv, 4),
-        "greedy_cost": round(greedy_cost, 2),
+        "ilp_net_value": round(ilp_nv, 4),
+        "ilp_cost": round(ilp_cost, 2),
         "optimal_net_value": round(opt_nv, 4),
         "optimal_cost": round(opt_cost, 2),
         "optimality_gap": gap,
-        "is_optimal": abs(opt_nv - greedy_nv) < 1e-4,
+        "is_optimal": abs(opt_nv - ilp_nv) < 1e-4,
     }
