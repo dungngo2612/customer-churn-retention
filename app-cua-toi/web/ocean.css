@@ -41,3 +41,22 @@ html[data-nav=collapsed] .ocean-sidebar .nav-link{justify-content:center!importa
 @media(max-width:1100px){.budget-hero>.card:first-child .card-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.budget-hero>.card:first-child .card-body>.btn{grid-column:1/-1;grid-row:3;justify-self:start}}
 @media(max-width:600px){.budget-hero>.card:first-child .card-body{display:block}.budget-hero>.card:first-child .budget-meter{margin-block:18px}.budget-hero>.card:first-child dl{margin-bottom:18px}}
 @media(pointer:coarse){.btn.btn-icon{width:44px;height:44px;min-width:44px;min-height:44px}}
+.plan-caption{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--o-muted);font-size:12px;margin-bottom:20px}
+.plan-caption>.icon{width:16px;height:16px;color:#548d8c}
+.plan-caption>a{margin-left:auto;font-size:11px;display:inline-flex;align-items:center;gap:5px;text-decoration:none}
+.plan-caption>a>.icon{width:14px;height:14px}
+.build-label{display:inline-block;margin-left:8px;padding:2px 6px;border:1px solid var(--o-border);border-radius:4px;font-size:9px;color:var(--o-muted)}
+.chosen-package{border:1px solid var(--o-border);border-left:3px solid #2d8b8b;background:var(--o-soft);padding:18px;border-radius:7px}
+.chosen-package-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;margin-bottom:10px}
+.chosen-package-heading h3{font-size:16px;line-height:1.6;margin:0;max-width:470px}
+.chosen-package-heading>.tag{font-size:12px;padding:5px 9px;flex-shrink:0}
+.chosen-package .detail-row{padding-block:10px}
+.chosen-package .btn-primary{margin-top:8px}
+.profile-assessment{font-size:12px;line-height:1.8;color:var(--o-text)}
+.selected-option{background:var(--o-soft);box-shadow:inset 3px 0 #2d8b8b}
+.comparison-facts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.comparison-facts>div{padding:12px;background:var(--o-soft);border-radius:5px}.comparison-facts dt{font-size:10px;font-weight:400;color:var(--o-muted)}.comparison-facts dd{font-size:15px;font-weight:550;margin:5px 0 0}
+.file-picker{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px dashed var(--o-border);padding:12px;border-radius:6px}
+#chosen-file-name{min-width:0;overflow-wrap:anywhere;max-width:100%}
+.form-control:disabled{opacity:.65}
+.compact-details summary{scroll-margin-top:85px}
+@media(max-width:600px){.plan-caption>a{margin-left:0;width:100%}.chosen-package{padding:15px}.profile-summary dt{min-height:32px}.chosen-package-heading h3{font-size:15px}}

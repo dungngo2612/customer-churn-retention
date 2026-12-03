@@ -159,7 +159,7 @@ def test_report_is_scoped_and_does_not_approve(client):
     assert response.status_code == 200
     text = response.content.decode('utf-8-sig')
     assert 'Trong ngân sách' in text and 'Không xác định' in text
-    assert 'Được đề xuất can thiệp: 0 khách' in text
+    assert 'Được đề xuất giữ chân: 0 khách' in text
     assert client.get('/api/campaigns').json() == []
 
 
@@ -177,10 +177,11 @@ def test_malformed_charges_not_silently_zeroed(bench):
 
 def test_detail_action_options_and_approval_version(client):
     d = client.get('/api/customers/C%5B00%5D').json()
-    assert d['recommendation']['action_code'] == 'A3'
+    assert d['recommendation']['action_code'] == 'A2'
+    assert d['individual_recommendation']['action_code'] == 'A3'
     assert len(d['options']) == 4 and d['advisory']['call_script']
-    assert client.post('/api/customers/C%5B00%5D/approve', json={'version':'old'}).status_code == 422
-    assert client.post('/api/customers/C%5B00%5D/approve', json={'version':d['version']}).status_code == 200
+    assert client.post('/api/customers/C%5B00%5D/approve', json={'version':'old','action_code':'A2'}).status_code == 422
+    assert client.post('/api/customers/C%5B00%5D/approve', json={'version':d['version'],'action_code':'A2'}).status_code == 200
 
 
 def test_scenario_persists_and_prepared_csv_does_not_export(bench):
@@ -200,5 +201,55 @@ def test_api_boundaries_and_local_assets(client):
     assert client.post('/api/scenario', json=Scenario().model_dump(),headers={'Origin':'https://outside.invalid'}).status_code == 403
     html = client.get('/').text
     assert 'lang="vi"' in html and 'https://' not in html
-    for path in ('app.js','ocean.css','fonts/Inter.ttf','vendor/tabler/dist/css/tabler.min.css','vendor/plotly/plotly.min.js'):
+    for path in ('app.js','views.js','profile.js','ocean.css','fonts/Inter.ttf','vendor/tabler/dist/css/tabler.min.css','vendor/plotly/plotly.min.js'):
         assert client.get('/assets/'+path).status_code == 200
+
+
+def test_list_detail_approval_and_export_use_one_plan(client, bench):
+    o = client.post('/api/scenario', json=Scenario(budget=9).model_dump()).json()
+    page = client.get('/api/customers').json()
+    assert page['total'] == 1
+    selected = page['items'][0]
+    identifier = selected['customerID']
+    detail = client.get('/api/customers/' + identifier).json()
+    assert selected['action_code'] == detail['recommendation']['action_code'] == 'A2'
+    assert detail['individual_recommendation']['action_code'] == 'A3'
+    for key in ('cost','benefit','net_value','churn_prob_after'):
+        assert selected[key] == pytest.approx(detail['recommendation'][key])
+    # The cheaper chosen A2 must drive the advice and script as well as the card.
+    assert 'A2' in detail['advisory']['recommendation_summary']
+    assert 'thanh toán' in detail['advisory']['call_script']
+    body = {'version':o['version'],'action_code':'A2'}
+    assert client.post('/api/customers/' + identifier + '/approve', json={**body,'action_code':'A3'}).status_code == 422
+    assert client.post('/api/customers/' + identifier + '/approve', json=body).json()['action_code'] == 'A2'
+    exported = pd.read_csv(io.BytesIO(client.get('/api/customers/export').content))
+    assert len(exported) == 1 and exported.iloc[0]['action_code'] == 'A2'
+    saved = bench.save_campaign('Kế hoạch kiểm thử',str(uuid.uuid4()),o['version'])
+    snapshot = campaigns.get_campaign(saved['id'],bench.repo())
+    assert snapshot.assumptions['approved_customer_ids'] == [identifier]
+    assert client.get('/api/campaigns/' + saved['id']).json()['items'][0]['action_code'] == 'A2'
+
+
+def test_unallocated_customer_cannot_approve_individual_recommendation(client):
+    o = client.post('/api/scenario', json=Scenario(budget=0).model_dump()).json()
+    d = client.get('/api/customers/C%5B00%5D').json()
+    assert d['recommendation']['action_code'] == 'A0'
+    assert d['individual_recommendation']['action_code'] == 'A3'
+    assert 'chưa được phân bổ' in d['advisory']['recommendation_summary']
+    assert d['advisory']['service_channel'] != ''
+    assert client.post('/api/customers/C%5B00%5D/approve',json={'version':o['version'],'action_code':'A3'}).status_code == 422
+    assert client.get('/api/customers').json()['total'] == 0
+    assert client.get('/api/customers?action=all').json()['total'] == 23
+
+
+def test_sensitivity_keeps_budget_and_current_plan(client):
+    scenario = Scenario(budget=9,margin=.55)
+    before = client.post('/api/scenario',json=scenario.model_dump()).json()
+    response = client.get('/api/sensitivity').json()
+    assert response['scope'] == 'budgeted' and response['budget'] == 9
+    assert all(row['total_cost'] <= 9 for row in response['items'])
+    current = next(row for row in response['items'] if row['margin'] == .55)
+    assert current['total_net_value'] == pytest.approx(before['budgeted']['net'])
+    assert client.get('/api/overview').json()['version'] == before['version']
+    assert client.get('/api/sensitivity?scope=unrestricted').json()['items'][-1]['total_cost'] > 9
+    assert client.get('/api/sensitivity?scope=bad').status_code == 422

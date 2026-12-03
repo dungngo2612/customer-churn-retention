@@ -87,6 +87,9 @@ class TestServiceAdvisor(unittest.TestCase):
         self.assertIn("Tổng đài CSKH Outbound 1-1", adv.service_channel)
         self.assertIn("7590-VHVEG", adv.call_script)
         self.assertIn("A2", adv.recommendation_summary)
+        self.assertIn("hồ sơ khách hàng này", adv.assessment_summary)
+        self.assertNotIn("TreeSHAP", adv.assessment_summary)
+        self.assertNotIn("Local", adv.assessment_summary)
 
     def test_a0_customer_without_shap_uses_standard_channel_and_safe_fallback(self):
         customer = {

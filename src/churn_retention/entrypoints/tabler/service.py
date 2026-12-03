@@ -264,7 +264,7 @@ class Workbench:
             "action_names": {a.code: a.name for a in self.scenario.configured_actions()},
         })
 
-    def filtered_customers(self, *, search="", action="interventions", risk="all", contract="all", scope="unrestricted"):
+    def filtered_customers(self, *, search="", action="interventions", risk="all", contract="all", scope="budgeted"):
         rec, alloc = self.calculate()
         result = (alloc if scope == "budgeted" else rec).merge(
             self.customers, on="customerID", how="left", validate="one_to_one")
@@ -290,12 +290,18 @@ class Workbench:
                 "page": page, "pages": pages, "page_size": page_size, "version": self.version}
 
     def customer_detail(self, customer_id):
+        with self.lock:
+            return self._customer_detail(customer_id)
+
+    def _customer_detail(self, customer_id):
         rec, alloc = self.calculate()
         recommendation = rec[rec["customerID"] == customer_id]
         if recommendation.empty:
             raise KeyError("Khách hàng không nằm trong danh sách đủ điều kiện xét giữ chân.")
         customer = self.customers[self.customers["customerID"] == customer_id]
-        row, option = customer.iloc[0], recommendation.iloc[0]
+        row = customer.iloc[0]
+        individual_option = recommendation.iloc[0]
+        option = alloc[alloc["customerID"] == customer_id].iloc[0]
         options = evaluate_actions(customer, self.predictions[self.predictions["customer_id"] == customer_id],
                                    self.scenario.configured_actions(), self.scenario.margin, self.scenario.horizon_months)
         shap = None
@@ -303,21 +309,37 @@ class Workbench:
             from churn_retention.ml.explainability.shap_explainer import explain_single_customer_shap
             shap = explain_single_customer_shap(self.predictor, row)
         advisory = build_service_advisory(row.to_dict(), option.to_dict(), shap)
+        if option["action_code"] == "A0" and individual_option["action_code"] != "A0":
+            advisory = replace(advisory, recommendation_summary=(
+                "Khách hàng chưa được phân bổ gói trả phí trong kế hoạch hiện tại. "
+                "Tiếp tục chăm sóc tiêu chuẩn; có thể xem các gói khác trong phần so sánh."
+            ))
         return clean({"customer": row.to_dict(), "recommendation": option.to_dict(),
-                      "budget_recommendation": alloc[alloc["customerID"] == customer_id].iloc[0].to_dict(),
+                      "individual_recommendation": individual_option.to_dict(),
+                      "budget_recommendation": option.to_dict(),
+                      "plan": {"scope": "budgeted", "budget": self.scenario.budget,
+                               "label": "Kế hoạch hiện tại"},
                       "options": records(options), "shap": records(shap) if shap is not None else [],
                       "advisory": asdict(advisory), "feature_labels": FEATURE_LABELS_VI,
                       "approval": self._approvals.get(customer_id), "version": self.version})
 
-    def approve(self, customer_id, version):
-        detail = self.customer_detail(customer_id)
-        self.check_version(version)
-        if detail["recommendation"]["action_code"] == "A0":
-            raise ValueError("Khách này được đề xuất theo dõi tiêu chuẩn, không có gói trả phí để duyệt.")
-        approval = {"customer_id": customer_id, "action_code": detail["recommendation"]["action_code"],
-                    "version": self.version, "created_at": datetime.now(timezone.utc).isoformat()}
-        self._approvals[customer_id] = approval
-        return approval
+    def approve(self, customer_id, version, action_code):
+        with self.lock:
+            self.check_version(version)
+            _, allocation = self.calculate()
+            match = allocation[allocation["customerID"] == customer_id]
+            if match.empty:
+                raise KeyError("Không tìm thấy khách hàng trong kế hoạch hiện tại.")
+            chosen = match.iloc[0]
+            if chosen["action_code"] == "A0":
+                raise ValueError("Khách này chưa được chọn gói trả phí trong kế hoạch hiện tại.")
+            if chosen["action_code"] != action_code:
+                raise ValueError("Gói đang xem không trùng kế hoạch hiện tại. Hãy mở lại hồ sơ trước khi duyệt.")
+            approval = {"customer_id": customer_id, "action_code": chosen["action_code"],
+                        "scope": "budgeted", "version": self.version,
+                        "created_at": datetime.now(timezone.utc).isoformat()}
+            self._approvals[customer_id] = approval
+            return approval
 
     def analysis(self):
         self.ensure_loaded()
@@ -337,10 +359,30 @@ class Workbench:
                       "tenure_mean": float(frame["tenure"].mean()), "groups": groups,
                       "importance": importance, "feature_labels": FEATURE_LABELS_VI})
 
-    def sensitivity(self):
+    def sensitivity(self, scope="budgeted"):
         self.ensure_loaded()
-        return records(sensitivity_by_margin(self.customers, self.predictions,
-                       actions=self.scenario.configured_actions(), horizon_months=self.scenario.horizon_months))
+        if scope not in {"budgeted", "unrestricted"}:
+            raise ValueError("Phạm vi phân tích chưa hợp lệ.")
+        with self.lock:
+            margins = sorted({.2, .3, .4, .5, self.scenario.margin})
+            if scope == "unrestricted":
+                rows = records(sensitivity_by_margin(self.customers, self.predictions, margins=margins,
+                               actions=self.scenario.configured_actions(), horizon_months=self.scenario.horizon_months))
+            else:
+                rows = []
+                for margin in margins:
+                    allocation = select_actions_under_budget(
+                        self.customers, self.predictions, self.scenario.budget,
+                        self.scenario.configured_actions(), margin, self.scenario.horizon_months)
+                    summary = totals(allocation)
+                    rows.append({"margin": margin, "n_customers": summary["eligible"],
+                                 "n_intervened": summary["selected"], "total_cost": summary["cost"],
+                                 "total_benefit": summary["benefit"], "total_net_value": summary["net"],
+                                 **{f"n_{code}": int((allocation["action_code"] == code).sum())
+                                    for code in ("A1", "A2", "A3")}})
+            return clean({"scope": scope, "budget": self.scenario.budget,
+                          "horizon_months": self.scenario.horizon_months,
+                          "current_margin": self.scenario.margin, "version": self.version, "items": rows})
 
     def check_version(self, version):
         self.calculate()
@@ -367,6 +409,8 @@ class Workbench:
                 assumptions={"margin": self.scenario.margin, "horizon_months": self.scenario.horizon_months,
                              "actions": [a.code for a in self.scenario.configured_actions()],
                              "action_parameters": self.scenario.model_dump()["actions"],
+                             "approved_customer_ids": [cid for cid, approval in self._approvals.items()
+                                                       if approval["version"] == self.version],
                              "ui_request_id": request_id, "ui_version": version},
                 results={"summary": {"total_cost": summary["cost"], "total_benefit": summary["benefit"],
                                      "total_net_value": summary["net"], "n_intervened": summary["selected"], "n_total": len(alloc)},

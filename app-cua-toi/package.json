@@ -7,7 +7,7 @@
   "main": "electron/main.cjs",
   "scripts": {
     "start": "electron .",
-    "check": "node --check electron/main.cjs && node --check electron/backend.cjs && node --check web/app.js && node --check web/theme.js",
+    "check": "node --check electron/main.cjs && node --check electron/backend.cjs && node --check web/app.js && node --check web/views.js && node --check web/profile.js && node --check web/theme.js",
     "pack": "electron-builder --dir",
     "dist:win": "electron-builder --win nsis --x64"
   },

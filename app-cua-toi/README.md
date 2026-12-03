@@ -1,6 +1,6 @@
 # Giữ chân khách hàng — Tabler / Ocean Depths
 
-Giao diện Tabler thực, tiếng Việt, chế độ sáng/tối, menu thu gọn và danh sách phân trang. Backend dùng lại mô hình, công thức và cơ sở dữ liệu nghiệp vụ của dự án.
+Giao diện Tabler thực, tiếng Việt, chế độ sáng/tối, menu thu gọn và danh sách phân trang. Bản cải tiến `demo-06_01` dùng một kế hoạch ngân sách thống nhất cho tổng quan, danh sách, hồ sơ, phê duyệt và CSV. Backend dùng lại mô hình, công thức và cơ sở dữ liệu nghiệp vụ của dự án.
 
 ## Mở bản web
 
@@ -24,13 +24,23 @@ Electron tự chạy Python của dự án trên một cổng loopback trống. 
 ## Cách dùng
 
 1. **Kịch bản kinh tế** ở góc trên: sửa biên lợi nhuận, kỳ hạn, ngân sách, tham số A1–A3; bấm **Áp dụng kịch bản**.
-2. **Tổng quan**: đổi giữa chưa giới hạn ngân sách và trong ngân sách; tải báo cáo theo đúng phạm vi đang chọn.
-3. **Khách hàng**: mặc định 10 người mỗi trang, có thể đổi 25/50; thu gọn cả danh sách hoặc mở hồ sơ từng người. CSV xuất toàn bộ kết quả lọc.
-4. **Ngân sách & chiến dịch**: xem phân bổ, độ nhạy, lưu chiến dịch. Để trống tên để tự đặt theo ngân sách thật và ngày lưu.
-5. **Chiến dịch đã lưu**: xem lịch sử không đổi trạng thái; chỉ bấm xuất mới ghi nhận **Đã xuất CSV**.
-6. **Dữ liệu & thiết lập**: kiểm tra và dùng CSV mới, chạy dự báo theo lô.
+2. **Tổng quan**: xem kế hoạch hiện tại và tải báo cáo. Mở **Phân tích kinh tế mở rộng** để xem hiệu quả theo gói và đối chiếu với phương án tham khảo trước khi áp ngân sách.
+3. **Khách hàng**: mặc định 10 người mỗi trang, có thể đổi 25/50; thu gọn cả danh sách hoặc mở hồ sơ từng người. Gói trên thẻ hồ sơ, nút **Duyệt gói A…**, tư vấn cuộc gọi và CSV cùng theo kế hoạch hiện tại. Phương án khác chỉ nằm trong **So sánh các gói**. Phân tích rủi ro và biểu đồ chi tiết có thể mở thêm khi cần. CSV xuất toàn bộ kết quả lọc.
+4. **Ngân sách & chiến dịch**: tab **Phân bổ ngân sách** xem kế hoạch, lưu chiến dịch và kiểm tra các kịch bản biên lợi nhuận cùng ngân sách. Tab **Đã lưu** mở lịch sử và xuất CSV; xem lịch sử không đổi trạng thái. Để trống tên chiến dịch để tự đặt theo ngân sách thật và ngày lưu.
+5. **Dữ liệu & thiết lập**: **Chọn tệp CSV**, sau đó **Kiểm tra và áp dụng dữ liệu**. App kiểm tra và dự báo trước khi thay dữ liệu đang dùng. Phần lịch sử dự báo cho phép chạy và lưu kết quả theo lô.
 
 Chiến dịch vẫn ở `data/campaigns.db`. Tham số và tệp đã chọn được lưu ở `data/tabler-ui-state.json`; CSV mới ở `data/tabler-uploads/`. Phê duyệt từng khách là trạng thái trong phiên backend, giống thao tác phiên ở bản cũ. Lưu chiến dịch để giữ bản phân bổ lâu dài. Kết quả kinh tế là kỳ vọng theo giả định, chưa phải hiệu quả thực thu.
+
+Nút duyệt không gửi ưu đãi cho khách hàng. Lưu chiến dịch giữ toàn bộ bản phân bổ, đồng thời ghi các mã khách đã duyệt trong phiên vào giả định của bản lưu; việc duyệt không tự loại các khách còn lại khỏi phân bổ. Khi đổi kịch bản, cần mở lại hồ sơ để duyệt đúng gói và phiên bản kế hoạch mới.
+
+## Kiểm tra bản demo-06_01
+
+```powershell
+cd "D:\Practice MMT\customer-churn-retention"
+.\.venv\Scripts\python.exe -X utf8 -m pytest tests -q
+```
+
+Kết quả xác nhận: 83 test qua, gồm luồng danh sách → hồ sơ → duyệt đúng gói → CSV → snapshot chiến dịch, bảo vệ phiên bản cũ và phân tích độ nhạy giữ nguyên ngân sách. Các test ghi dữ liệu dùng DB tạm.
 
 ## Đóng gói Windows
 

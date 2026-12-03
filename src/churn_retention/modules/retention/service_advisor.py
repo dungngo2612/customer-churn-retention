@@ -238,6 +238,7 @@ def _translate_drivers(
     local_shap_df: Optional[pd.DataFrame],
 ) -> tuple[tuple[str, ...], str]:
     risk_level = "Rất cao" if churn_prob >= HIGH_RISK_THRESHOLD else ("Trung bình" if churn_prob >= 0.40 else "Thấp")
+    risk_percent = f"{churn_prob:.1%}".replace(".", ",")
 
     if local_shap_df is not None and not local_shap_df.empty:
         pos_rows = local_shap_df[local_shap_df["shap_value"] > 0.01].head(3)
@@ -252,11 +253,11 @@ def _translate_drivers(
             fval = VALUE_LABELS_VI.get(str(r.value), str(r.value))
             drivers.append(f"Yếu tố giữ chân: {fname} = {fval} (SHAP {r.shap_value:+.2f}).")
         if not drivers:
-            drivers.append("Các yếu tố đóng góp TreeSHAP ở mức trung tính quanh ngưỡng nền.")
+            drivers.append("Chưa có yếu tố tác động nổi bật trên hồ sơ này.")
         summary = (
-            f"Mức rủi ro ước lượng {risk_level} ({churn_prob:.1%}). "
-            "Các yếu tố trên rút ra từ đóng góp Local TreeSHAP trên hồ sơ này "
-            "(là dấu hiệu cảnh báo tương quan để nhân viên kiểm tra thực tế, không quy chụp nguyên nhân cứng nhắc)."
+            f"Rủi ro rời bỏ ước tính: {risk_percent} — mức {risk_level.lower()}. "
+            "Các yếu tố gợi ý rủi ro được phân tích từ hồ sơ khách hàng này. "
+            "Nhân viên cần đối chiếu khi liên hệ."
         )
         return tuple(drivers), summary
 

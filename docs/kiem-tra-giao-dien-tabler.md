@@ -1,5 +1,18 @@
 # Kiểm tra giao diện Tabler và số liệu
 
+## Cập nhật demo-06_01 — 03/12/2026
+
+- Nhánh `demo-06_01` tách từ mốc `9acac29` của `demo-06`. Bản demo-06 được giữ để so sánh.
+- Tổng quan, danh sách khách, hồ sơ, tư vấn, nút duyệt và CSV đều dùng phương án đã phân bổ trong ngân sách. Khuyến nghị tốt nhất khi xét riêng một khách chỉ còn ở phần so sánh mở rộng.
+- Duyệt phải gửi đúng mã gói và phiên bản đang xem. Backend từ chối gói khác với phân bổ, kế hoạch cũ hoặc khách chưa được chọn gói trả phí. Phê duyệt không gửi ưu đãi ra ngoài và không thay thuật toán phân bổ.
+- Bỏ thuật ngữ Local TreeSHAP khỏi nhận xét chính; giữ bảng đóng góp và biểu đồ giải thích trong phần mở rộng. Thêm biểu đồ so sánh giá trị ròng từng gói trong hồ sơ.
+- Gộp điều hướng chiến dịch thành một mục sidebar, có hai tab Phân bổ ngân sách / Đã lưu. Bổ sung nhãn phiên bản trong giao diện và nút chọn CSV bằng tiếng Việt.
+- Độ nhạy hiện tính lại phân bổ ở từng biên lợi nhuận với cùng ngân sách, kỳ hạn và tham số gói. Mức đang áp dụng được đánh dấu, không đổi kịch bản thật khi xem. Có biểu đồ chi phí / giá trị ròng và cơ cấu gói mở rộng.
+- Khôi phục biểu đồ hiệu quả gói trong phân tích kinh tế mở rộng; độ quan trọng mô hình nằm trong mục thu gọn. Công thức kinh tế và thuật toán tham lam của dự án giữ nguyên.
+- Kiểm thử: **83 test qua**, kiểm tra cú pháp JavaScript qua. Test mới đối chiếu danh sách, hồ sơ, lời tư vấn, mã gói phê duyệt, CSV và snapshot trên cùng một kế hoạch; test lưu/xuất dùng DB tạm. Đã xem trực tiếp hồ sơ, biểu đồ rủi ro, so sánh gói, độ nhạy, điều hướng lịch sử và giao diện nhập dữ liệu sáng/tối.
+
+Các phần dưới ghi lại kiểm tra mốc demo-06 ban đầu; số liệu mặc định ở đó không thay thế dữ liệu CSV hoặc kịch bản người dùng đang chọn.
+
 Ngày: 02/12/2026. Nhánh làm việc: `demo-06`.
 
 ## Phạm vi thay đổi

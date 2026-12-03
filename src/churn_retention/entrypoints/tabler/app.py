@@ -24,6 +24,7 @@ class SaveRequest(BaseModel):
 
 class VersionRequest(BaseModel):
     version: str
+    action_code: str = Field(pattern="^A[1-3]$")
 
 
 def csv_response(text, filename):
@@ -76,17 +77,17 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
     def scenario(body: Scenario):
         return service.update_scenario(body)
 
-    def filters(search="", action="interventions", risk="all", contract="all", scope="unrestricted"):
+    def filters(search="", action="interventions", risk="all", contract="all", scope="budgeted"):
         if action not in {"all", "interventions", "A0", "A1", "A2", "A3"} or risk not in {"all", "high", "medium", "low"} or scope not in {"unrestricted", "budgeted"}:
             raise ValueError("Bộ lọc chưa hợp lệ. Hãy chọn lại trong danh sách.")
         return dict(search=search, action=action, risk=risk, contract=contract, scope=scope)
 
     @app.get("/api/customers")
-    def customers(page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=50), search: str = "", action: str = "interventions", risk: str = "all", contract: str = "all", scope: str = "unrestricted"):
+    def customers(page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=50), search: str = "", action: str = "interventions", risk: str = "all", contract: str = "all", scope: str = "budgeted"):
         return service.customer_page(page=page, page_size=page_size, **filters(search, action, risk, contract, scope))
 
     @app.get("/api/customers/export")
-    def customer_export(search: str = "", action: str = "interventions", risk: str = "all", contract: str = "all", scope: str = "unrestricted"):
+    def customer_export(search: str = "", action: str = "interventions", risk: str = "all", contract: str = "all", scope: str = "budgeted"):
         return csv_response(service.export_customers(**filters(search, action, risk, contract, scope)), "khach-hang-giu-chan.csv")
 
     @app.get("/api/customers/{customer_id}")
@@ -95,18 +96,18 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
 
     @app.post("/api/customers/{customer_id}/approve")
     def approve(customer_id: str, body: VersionRequest):
-        return service.approve(customer_id, body.version)
+        return service.approve(customer_id, body.version, body.action_code)
 
     @app.get("/api/analysis")
     def analysis():
         return service.analysis()
 
     @app.get("/api/sensitivity")
-    def sensitivity():
-        return service.sensitivity()
+    def sensitivity(scope: str = "budgeted"):
+        return service.sensitivity(scope)
 
     @app.get("/api/report")
-    def report(scope: str = "unrestricted"):
+    def report(scope: str = "budgeted"):
         if scope not in {"unrestricted", "budgeted"}:
             raise ValueError("Phạm vi báo cáo chưa hợp lệ.")
         overview = service.overview()
@@ -119,7 +120,7 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
         text += "Phạm vi: " + ("Trong ngân sách" if scope == "budgeted" else "Chưa giới hạn ngân sách") + "\n\n"
         text += f"Giả định: biên lợi nhuận {scenario['margin']:.1%}, kỳ hạn {scenario['horizon_months']} tháng; ngân sách {scenario['budget']:,.2f} USD.\n\n"
         text += f"- Đủ điều kiện: {summary['eligible']:,} khách (chưa rời bỏ, thời gian sử dụng > 0).\n"
-        text += f"- Được đề xuất can thiệp: {summary['selected']:,} khách.\n"
+        text += f"- Được đề xuất giữ chân: {summary['selected']:,} khách.\n"
         for label, key in (("Chi phí kỳ vọng", "cost"), ("Lợi ích gộp kỳ vọng", "benefit"), ("Giá trị ròng kỳ vọng", "net")):
             text += f"- {label}: {summary[key]:,.2f} USD.\n"
         text += "- ROI: " + (f"{summary['roi']:.2%}" if summary["roi"] is not None else "Không xác định (chi phí bằng 0)") + ".\n\n"
