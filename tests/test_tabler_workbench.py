@@ -253,3 +253,18 @@ def test_sensitivity_keeps_budget_and_current_plan(client):
     assert client.get('/api/overview').json()['version'] == before['version']
     assert client.get('/api/sensitivity?scope=unrestricted').json()['items'][-1]['total_cost'] > 9
     assert client.get('/api/sensitivity?scope=bad').status_code == 422
+
+
+def test_solver_failure_preserves_scenario_and_saved_state(client, bench, monkeypatch):
+    from scipy.optimize import OptimizeResult
+    from churn_retention.modules.retention import budget
+    before = client.get('/api/overview').json()
+    with monkeypatch.context() as patch:
+        patch.setattr(budget, 'milp', lambda **kwargs: OptimizeResult(status=1, success=False, x=None))
+        response = client.post('/api/scenario', json=Scenario(budget=9).model_dump())
+        assert response.status_code == 422
+    after = client.get('/api/overview').json()
+    assert after['version'] == before['version']
+    assert after['budgeted'] == before['budgeted']
+    assert after['optimization']['status'] == 'optimal'
+    assert not bench.state_file.exists()

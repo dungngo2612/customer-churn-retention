@@ -1,16 +1,4 @@
-"""Unit tests for Budget-constrained Retention Allocation module.
-
-Kiểm thử toàn diện các yêu cầu của Task 1 (Chọn can thiệp theo ngân sách):
-1. Ngân sách 0: Không can thiệp tốn phí nào được chọn, tổng chi phí = 0.
-2. Ngân sách nhỏ: Tổng chi phí không vượt B, ưu tiên can thiệp có tỷ số ΔEV / C cao nhất.
-3. Ngân sách đủ: Mọi khách có can thiệp dương đều được phân bổ.
-4. Hành động chi phí 0: Được chọn ngay mà không bị lỗi chia cho 0.
-5. Lợi ích âm: Các cặp có ΔEV <= 0 tuyệt đối không được chọn, khách về A0.
-6. Mỗi khách tối đa một hành động: Không bao giờ phân bổ trùng 2 hành động cho 1 khách.
-7. Tổng chi phí không bao giờ vượt B: Bất kể cấu hình dữ liệu và ngân sách.
-8. Đối chiếu trên bộ 5-10 khách nhỏ: So sánh với nghiệm vét cạn (Brute-Force), tính Optimality Gap.
-9. Ghi nhận rõ: Đây là thuật toán heuristic xấp xỉ bài toán Ba-lô đa lựa chọn (MCKP).
-"""
+"""ILP allocation: budget feasibility, legal single choices and exhaustive oracle."""
 
 import sys
 from pathlib import Path
@@ -234,7 +222,7 @@ class TestBudgetOptimization(unittest.TestCase):
         self.assertGreaterEqual(opt_nv + 1e-4, ilp_nv)
         self.assertGreaterEqual(gap, 0.0)
 
-        # ILP knapsack trên tập thực tế có khoảng cách tối ưu thường < 20%
+        # ILP phải khớp nghiệm vét cạn trong sai số số học
         self.assertAlmostEqual(gap, 0.0, places=4)
 
         # Kiểm tra ngân sách không bị vi phạm ở cả 2 nghiệm

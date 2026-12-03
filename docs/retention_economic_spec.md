@@ -148,28 +148,16 @@ thỏa mãn 2 ràng buộc:
 2. **Ràng buộc tính đơn nhất:** $\sum_{k \in \mathcal{A}_i} x_{i,k} \le 1, \quad \forall i \in \{1, \dots, N\}$ (Mỗi khách hàng nhận tối đa một hành động).
 3. **Biến quyết định nhị phân:** $x_{i,k} \in \{0, 1\}$.
 
-### 8.2. Tính chất Xấp xỉ của Thuật toán Tham lam (Heuristic Approximation)
-> [!IMPORTANT]
-> **Tuyên bố về Tính chất Xấp xỉ (Approximation Notice):**
-> Bài toán MCKP là bài toán NP-hard. Thuật toán Tham lam dựa trên tỷ số sinh lời chi phí $\frac{\Delta EV}{C}$ (Benefit-Cost Ratio Heuristic) được triển khai trong `modules/retention/budget.py` là **PHƯƠNG ÁN XẤP XỈ (heuristic approximation)** nhằm đảm bảo thời gian tính toán thực thi tức thời $O(N \log N)$ trên hàng chục nghìn khách hàng.
+### 8.2. Bộ giải ILP trên demo-06_02
 
-### 8.3. Quy tắc Thuật toán Tham lam
-1. Tính toán $\Delta EV_{i,k} = B_{i,k} - C_k$ cho mọi cặp hợp lệ.
-2. Lọc bỏ các cặp có $\Delta EV_{i,k} \le 0$ (chỉ giữ ứng viên có lãi).
-3. Sắp xếp các cặp ứng viên:
-   - Cặp có $C_k = 0$ và $\Delta EV > 0$: Ưu tiên chọn ngay lập tức (không chia cho 0).
-   - Cặp có $C_k > 0$: Sắp xếp giảm dần theo tỷ số hiệu suất $\frac{\Delta EV_{i,k}}{C_k}$.
-4. Duyệt tuần tự:
-   - Nếu khách hàng $i$ chưa được gán và $\sum C + C_k \le B$: gán hành động $k$ cho khách $i$.
-   - Ngược lại: bỏ qua.
-5. Khách hàng chưa được gán: gán về phương án cơ sở $A0$ ($C=0, \Delta EV=0$).
+`select_actions_under_budget` dùng `scipy.optimize.milp` (HiGHS). Mỗi cặp khách–gói hợp lệ có giá trị ròng dương là một biến nhị phân. Mục tiêu cực đại tổng giá trị ròng (đổi dấu để đưa vào hàm minimize), ràng buộc tổng chi phí kỳ vọng không vượt ngân sách và mỗi khách tối đa một gói. Không chọn biến nào thì khách về A0.
 
-### 8.4. Đối chiếu Nghiệm Toàn cục và Khoảng cách Tối ưu (Optimality Gap)
-Trên tập dữ liệu nhỏ ($5 - 10$ khách hàng), hệ thống hỗ trợ hàm `solve_optimal_budget_brute_force` để duyệt vét cạn toàn bộ không gian tổ hợp và hàm `compare_greedy_vs_optimal` để đo khoảng cách tối ưu:
+Ma trận ràng buộc lưu thưa. Không làm tròn chi phí để giải. Đặt `mip_rel_gap=0`, giới hạn 30 giây mỗi lần giải; chỉ công bố khi status=0 và kiểm tra lại tính nguyên, chọn trùng, chi phí, giá trị mục tiêu và gap. Không có Greedy hay fallback gần đúng. Khi bộ giải chưa chứng nhận tối ưu, API trả lỗi và không ghi kịch bản mới.
 
-$$\text{Optimality Gap} = \frac{\Delta EV_{\text{optimal}} - \Delta EV_{\text{greedy}}}{\Delta EV_{\text{optimal}}}$$
+### 8.3. Ý nghĩa tối ưu
 
-Kết quả thực nghiệm trên tập mẫu kiểm thử cho thấy:
-- Với ngân sách nhỏ hoặc vừa ($B=15$ USD): Thuật toán Tham lam đạt nghiệm tối ưu toàn cục ($\text{Optimality Gap} = 0\%$).
-- Với ngân sách trung bình ($B=50$ USD): $\text{Optimality Gap} \approx 7.69\%$.
-- Tổng chi phí thực tế ở mọi trường hợp luôn nghiêm ngặt thỏa mãn $\sum C \le B$.
+Tối ưu trong mô hình tuyến tính với giả định đã nhập và sai số số học; không đồng nghĩa lợi nhuận thực tế chắc chắn hoặc tối đa ROI. Nhiều tổ hợp có thể cùng giá trị tối ưu, không có bảo đảm một số lượng khách hoặc mã gói duy nhất khi hòa.
+
+### 8.4. Kiểm chứng
+
+Dùng `solve_optimal_budget_brute_force` trên mẫu nhỏ và `compare_ilp_vs_optimal` để đối chiếu độc lập. Bộ vét cạn chỉ phục vụ kiểm thử, không phải fallback. Báo cáo thực nghiệm 7.043 hồ sơ ở `docs/ket-qua-doi-chieu-ilp.json` và hướng dẫn `docs/nang-cap-ilp-demo-06_02.md`.

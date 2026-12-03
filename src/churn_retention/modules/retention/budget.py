@@ -80,7 +80,7 @@ def select_actions_under_budget(
         chosen = cand.loc[x > .5].copy()
         gap = float(getattr(result, "mip_gap", 0) or 0)
         nodes = int(getattr(result, "mip_node_count", 0) or 0)
-        if gap > 1e-9:
+        if not math.isfinite(gap) or gap > 1e-9:
             raise ValidationError("ILP chưa đóng khoảng cách tối ưu; chưa áp dụng kế hoạch.")
         if chosen["customerID"].duplicated().any() or float(chosen["cost"].sum()) > budget + 1e-7:
             raise ValidationError("Nghiệm ILP vi phạm ngân sách hoặc chọn trùng khách; chưa áp dụng kế hoạch.")

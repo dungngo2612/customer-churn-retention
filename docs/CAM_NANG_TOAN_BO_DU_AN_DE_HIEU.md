@@ -1,7 +1,7 @@
 # Cẩm nang toàn bộ dự án dự báo rời bỏ và giữ chân khách hàng
 
 **Dự án:** `customer-churn-retention`  
-**Đối chiếu mã nguồn:** nhánh `demo-06_01`, đến commit `0ad4583`  
+**Đối chiếu mã nguồn:** nhánh `demo-06_02`, phiên bản ILP
 **Ngày biên soạn:** 03/12/2026  
 **Cách đọc:** đọc phần 1–3 để hiểu bài toán, phần 4–7 để hiểu AI, phần 8–13 để hiểu quyết định kinh tế, phần 14 trở đi để vận hành và thuyết trình.
 
@@ -86,7 +86,7 @@ flowchart TD
     G[Cước, kỳ hạn, biên lợi nhuận] --> H[Proxy CLV V]
     H --> F
     I[Chi phí, tỷ lệ chấp nhận, hiệu quả giả định] --> F
-    F --> J[Chọn tham lam theo ngân sách]
+    F --> J[ILP tối đa hóa tổng giá trị ròng]
     J --> K[Kế hoạch hiện tại]
     K --> L[Danh sách, hồ sơ, duyệt, CSV, chiến dịch]
     C --> M[SHAP của một hồ sơ]
@@ -453,7 +453,7 @@ Nếu chi phí 100 USD và giá trị ròng 150 USD, ROI=150%, lợi ích gộp 
 
 Đơn vị các cột tiền là USD. Nếu xét riêng khách và muốn giá trị ròng lớn nhất, A3 tốt nhất trong ví dụ: 67,40>51,48>35,20.
 
-Nhưng A2 có hiệu quả trên một USD chi ra cao nhất. Thuật toán tham lam theo tỷ số hiện tại có thể chọn A2 trước. Khi khách đã được gán A2, thuật toán không tự nâng lên A3 ở vòng sau, ngay cả khi còn dư tiền. Đây là khác biệt giữa tiêu chí tham lam và mục tiêu tối ưu tổng giá trị.
+A2 có tỷ số giá trị/chi phí cao nhất, nhưng ILP không tối đa hóa tỷ số. Nếu chỉ có khách này và đủ 19 USD, nó chọn A3. Trên nhiều khách, nó có thể chọn A2 nếu khoản tiết kiệm tạo thêm giá trị lớn hơn ở người khác.
 
 Ngưỡng hòa vốn cho ví dụ:
 
@@ -477,41 +477,34 @@ và mỗi khách có tối đa một gói trả phí hợp lệ.
 
 Đây là dạng ba-lô đa lựa chọn. Giữa hai kế hoạch, phương án có nhiều khách hơn chưa chắc có giá trị ròng lớn hơn. Ngược lại, ROI cao chưa chắc đồng nghĩa tổng giá trị ròng lớn nhất.
 
-### 12.2. Thuật toán thực sự đang chạy
+### 12.2. Bộ giải ILP / HiGHS
 
-1. Tính tất cả cặp khách–gói hợp lệ.
-2. Loại gói A0 và cặp có ΔEV≤0 khỏi danh sách ứng viên trả phí.
-3. Đưa gói có C=0 và ΔEV>0 lên trước, tránh chia cho 0.
-4. Với C>0, sắp theo ΔEV/C giảm dần; dùng giá trị ròng, chi phí và mã để phân xử khi bằng nhau.
-5. Duyệt: chọn nếu khách chưa có gói và còn đủ ngân sách kỳ vọng.
-6. Những người không được chọn nhận A0.
+Bản demo-06_02 thay hoàn toàn Greedy bằng `scipy.optimize.milp` (HiGHS). Mỗi cặp khách–gói hợp lệ có ΔEV dương là một biến nhị phân. Tối thiểu hóa -ΔEV tương đương tối đa hóa tổng ΔEV. Ma trận thưa có một hàng trần tổng chi phí kỳ vọng và các hàng giới hạn mỗi khách tối đa một gói.
 
-Với số gói cố định, phần sắp xếp tăng theo cỡ N log N. Nó phù hợp trình diễn trên hàng nghìn hồ sơ.
+Đặt `mip_rel_gap=0`, giới hạn 30 giây mỗi lần giải. Chỉ công bố khi status=0 và kiểm tra lại tính nguyên, ngân sách, không trùng khách, mục tiêu và gap. Người không được chọn có A0. Không có Greedy hoặc fallback gần đúng. Hết thời gian/chưa chứng nhận tối ưu thì app báo lỗi, không áp dụng kịch bản mới.
 
-### 12.3. Vì sao còn tiền mà không dùng hết?
+Tối ưu ở đây nằm trong mô hình đã khai báo và sai số số học, không là cam kết lợi nhuận thực tế, không tối đa hóa số người hay ROI. Nhiều kế hoạch có thể cùng giá trị tối ưu.
 
-Có thể vì không còn cặp có lời, không đủ tiền cho gói tiếp theo, điều kiện gói không phù hợp, hoặc vì thuật toán đã gán gói rẻ rồi không xem xét nâng gói. **Không được kết luận mọi khoản ngân sách dư đều chứng minh chi thêm là vô ích.**
+### 12.3. Vì sao có thể còn dư tiền?
 
-Cũng không được gọi kết quả tham lam là tối ưu toàn cục. Muốn cải thiện có thể thử tìm kiếm nâng gói, quy hoạch nguyên hoặc solver tối ưu; đây là hướng phát triển, chưa phải hành vi hiện tại.
+Ngân sách là trần, không bắt buộc chi hết. Có thể mọi lựa chọn có lợi nhất đã được chọn, hoặc khoản dư không đủ cho một thay đổi hợp lệ cải thiện tổng giá trị. ILP xét đồng thời lựa chọn gói và phân phối ngân sách cho cả tệp, không bị khóa vào gói đã chọn ở một lượt duyệt tỷ số.
 
-### 12.4. Hai kết quả tham khảo và kế hoạch
+### 12.4. Xét riêng và xét cả chiến dịch
 
-| Kết quả | Quy tắc | Vai trò trên UI hiện tại |
-|---|---|---|
-| Xét riêng từng khách, chưa áp trần | Chọn gói hợp lệ có ΔEV dương lớn nhất | So sánh mở rộng |
-| Kế hoạch có ngân sách | Duyệt tham lam theo ΔEV/C | Nguồn thống nhất cho danh sách, hồ sơ, duyệt, xuất CSV và lưu chiến dịch |
+Xét riêng chọn gói hợp lệ có ΔEV dương lớn nhất, không có trần ngân sách chung. ILP chọn tổ hợp cho cả chiến dịch. Một người có thể nhận A2 thay A3 nếu tiền tiết kiệm tạo lợi ích lớn hơn ở người khác. Không chọn một gói vừa đắt hơn vừa kém giá trị hơn một gói khác của cùng khách nếu không có ràng buộc bổ sung. Phần chính của hồ sơ, danh sách, nút duyệt, CSV và snapshot đều dùng cùng kế hoạch ILP.
 
-Ví dụ A3 ở phần so sánh và A2 ở kế hoạch không nhất thiết là lỗi phép tính. Tuy nhiên, phần chính của hồ sơ phải hiện A2 nếu kế hoạch chọn A2, tránh khiến nhân viên duyệt nhầm.
+### 12.5. Đối chiếu và số liệu thực nghiệm
 
-### 12.5. Đối chiếu nghiệm tối ưu trên mẫu nhỏ
+Bộ vét cạn vẫn làm oracle độc lập trên mẫu nhỏ (không quá 12 người), không phải fallback vận hành. `compare_ilp_vs_optimal` đối chiếu ILP với vét cạn; chênh lệch phải gần 0 trong sai số số học.
 
-Code có bộ vét cạn duyệt các tổ hợp để tìm kết quả tốt nhất trên mẫu nhỏ, đồng thời tính:
+Đo với 7.043 hồ sơ, 5.163 khách đủ điều kiện, model catboost-20261018T130222-seed42, kỳ hạn 12 tháng, biên lợi nhuận 50%, ngân sách 15.000 USD:
 
-```text
-gap = (giá trị tối ưu - giá trị tham lam) / giá trị tối ưu
-```
+| Phiên bản | Chi phí | Giá trị ròng kỳ vọng | ROI | Khách được chọn | A3 |
+|---|---:|---:|---:|---:|---:|
+| demo-06_01 từ lịch sử Git | 15.000 | 27.503,41 | 183,36% | 1.679 | 0 |
+| ILP demo-06_02 | 15.000 | 29.864,86 | 199,10% | 1.288 | 345 |
 
-Nếu nghiệm tối ưu dương, gap 10% nghĩa nghiệm tham lam thấp hơn nó khoảng 10%. Nếu nghiệm tối ưu không dương, hàm trả gap=0 theo quy ước. Code chặn đầu vào vét cạn trên 12 khách; số tổ hợp tăng rất nhanh, vì vậy nên dùng mẫu rất nhỏ. Không chạy vét cạn trên 1.000 hay 7.043 người.
+ILP tăng 2.361,45 USD giá trị ròng kỳ vọng, lần đo khoảng 1,69 giây và gap=0. Thời gian thay đổi theo máy/lần chạy. Chi tiết ở `docs/ket-qua-doi-chieu-ilp.json`. Bản cũ chỉ đọc từ lịch sử Git để đo, không giữ lại thuật toán trong ứng dụng.
 
 ## 13. Phân tích độ nhạy
 
@@ -519,7 +512,7 @@ Mục đích: xem kết luận kinh tế thay đổi thế nào khi giả địn
 
 Phần mặc định trên trang ngân sách thử các mức 20%, 30%, 40%, 50% và mức đang chọn nếu khác; giữ nguyên ngân sách, kỳ hạn và tham số gói. Ở mỗi mức, hệ thống tính lại V, các lựa chọn và phân bổ. Nó không ghi đè kịch bản hiện tại.
 
-Khi m giảm, V giảm, nên lợi ích gộp của cùng một khách–gói giảm. Một số gói có thể mất lợi ích dương; số khách và cách chia gói có thể đổi. Đồ thị tổng hợp của thuật toán tham lam không có bảo đảm sẽ biến đổi trơn hay đơn điệu ở mọi bộ tham số.
+Khi m giảm, V giảm, nên lợi ích gộp của cùng một khách–gói giảm. Một số gói có thể mất lợi ích dương; số khách và cách chia gói có thể đổi. Khi tăng biên lợi nhuận với cùng ngân sách và điều kiện, giá trị tối ưu không giảm; số người và loại gói vẫn có thể thay đổi theo bậc.
 
 Ví dụ H=12, cước 90: V=216 USD ở m=20%, thay vì 540 USD ở m=50%. Rủi ro p của CatBoost vẫn giữ nguyên nếu chỉ đổi m. Đây là phân tích kinh tế, không phải một lần huấn luyện AI mới.
 
@@ -669,7 +662,7 @@ Hai tệp train/val phải được chuẩn bị trước; đây không phải x
 3. **CLV là proxy**, chưa là CLV chiết khấu/survival đầy đủ.
 4. **u và e là giả định**, chưa học hiệu quả can thiệp từ dữ liệu thực nghiệm.
 5. **Ngân sách khống chế chi phí kỳ vọng**, chưa bảo đảm chi thực tế không vượt trần.
-6. **Greedy là xấp xỉ**, có thể chọn gói khác phương án giá trị ròng tốt nhất và để dư tiền.
+6. **ILP tối ưu trong mô hình**, phụ thuộc giả định và sai số số học; hết thời gian thì không công bố nghiệm chưa chứng nhận.
 7. **Chỉ số đã nêu là validation**, chưa chứng minh tổng quát hóa trên dữ liệu tương lai.
 8. **Schema demo cần Churn**, cần tách lại khi đưa vào scoring vận hành thật.
 9. **Duyệt không gửi**, snapshot không chứng minh chiến dịch đã triển khai.
@@ -683,7 +676,7 @@ Hai tệp train/val phải được chuẩn bị trước; đây không phải x
 | Chia theo thời gian, kiểm tra leakage và hiệu chuẩn | Tin được xác suất khi quy đổi ra tiền |
 | Có nhóm đối chứng và ghi nhận chấp nhận/kết quả | Ước lượng u/e bằng dữ liệu thay vì đoán |
 | Uplift/causal modeling | Chọn người được lợi nhờ can thiệp, không chỉ người có rủi ro cao |
-| Solver tối ưu hoặc bước nâng gói | Giảm khoảng cách so với nghiệm tốt nhất |
+| Tối ưu thời gian giải và thêm ràng buộc | Mở rộng ILP cho quy mô/chính sách phức tạp |
 | Chi phí dự phòng, năng lực tổng đài và hạn mức voucher | Kế hoạch sát vận hành hơn |
 | Theo dõi drift, hiệu quả thực và lịch model | Biết khi nào phải huấn luyện/cấu hình lại |
 | Phân quyền, nhật ký, bảo vệ hồ sơ và backup | Dùng dữ liệu khách thật có kiểm soát |
@@ -711,7 +704,7 @@ Không. Đó là 80%×(1-20%) trong ví dụ mô phỏng.
 Không. Đó là ước tính theo giả định của kế hoạch. Phải có kết quả chiến dịch thật mới đánh giá thực thu.
 
 **Sao A3 giá trị ròng lớn hơn nhưng kế hoạch chọn A2?**  
-Vì chọn tham lam theo tỷ số ΔEV/C; A2 có thể có tỷ số cao hơn. Thuật toán hiện không tự nâng gói sau khi gán.
+Vì ILP chọn tổ hợp cho cả chiến dịch. Phần tiết kiệm từ A2 có thể tạo thêm giá trị lớn hơn ở người khác. Nếu chỉ xét một người và đủ ngân sách, ILP chọn gói có ΔEV lớn nhất.
 
 **Sao mở Khách hàng thấy nhiều hơn bên ngân sách?**  
 Khách hàng mặc định gồm cả A0 trong nhóm đủ điều kiện; ngân sách xem nhanh chỉ người có A1–A3. Bấm “Xem toàn bộ khách được chọn” thì bộ lọc sẽ khớp.
@@ -720,7 +713,7 @@ Khách hàng mặc định gồm cả A0 trong nhóm đủ điều kiện; ngân
 Không. A0 là người đủ điều kiện nhưng chưa nhận gói trả phí trong kế hoạch. Người đã rời bỏ bị loại từ bước chọn đối tượng giữ chân.
 
 **Nếu tăng ngân sách thì tất cả khách sẽ được chọn không?**  
-Không. Chỉ cặp hợp lệ có ΔEV dương mới được xét; thuật toán vẫn có giới hạn tham lam.
+Không. Chỉ cặp hợp lệ có ΔEV dương mới được xét. Không buộc tiêu hết tiền hoặc chọn người không có lợi theo giả định.
 
 **Có thể dùng dữ liệu của một cửa hàng hoàn toàn khác không?**  
 Không chỉ bằng cách đổi tên cột. Model đã học đặc trưng Telco; lĩnh vực khác cần thiết kế lại nhãn, đặc trưng, huấn luyện, CLV và gói.
@@ -729,7 +722,7 @@ Không chỉ bằng cách đổi tên cột. Model đã học đặc trưng Telc
 Chưa. Bạn chỉ thay giả định mô phỏng hiệu quả gói; chất lượng dự báo CatBoost không tự tăng.
 
 **Nói ngắn trong một phút như thế nào?**  
-“Dự án sử dụng dữ liệu khách hàng thuê bao để dự báo rủi ro rời bỏ bằng CatBoost. SHAP giúp giải thích các yếu tố trong từng hồ sơ. Từ cước, kỳ hạn và biên lợi nhuận, hệ thống ước tính giá trị khách hàng; kết hợp chi phí và hiệu quả giả định để tính lợi ích tăng thêm của các gói chăm sóc. Sau đó thuật toán tham lam chọn khách và gói trong ngân sách. Người dùng xem xét hồ sơ, lưu kế hoạch và xuất danh sách. Kết quả là hỗ trợ quyết định và mô phỏng, chưa phải bằng chứng lợi nhuận thực tế hay hiệu quả nhân quả.”
+“Dự án sử dụng dữ liệu khách hàng thuê bao để dự báo rủi ro rời bỏ bằng CatBoost. SHAP giúp giải thích các yếu tố trong từng hồ sơ. Từ cước, kỳ hạn và biên lợi nhuận, hệ thống ước tính giá trị khách hàng; kết hợp chi phí và hiệu quả giả định để tính lợi ích tăng thêm của các gói chăm sóc. Sau đó ILP chọn tổ hợp khách và gói tối đa tổng giá trị ròng trong ngân sách. Người dùng xem xét hồ sơ, lưu kế hoạch và xuất danh sách. Kết quả là hỗ trợ quyết định và mô phỏng, chưa phải bằng chứng lợi nhuận thực tế hay hiệu quả nhân quả.”
 
 ## 19. Từ điển thuật ngữ
 
@@ -748,7 +741,7 @@ Chưa. Bạn chỉ thay giả định mô phỏng hiệu quả gói; chất lư�
 | Contribution margin | Tỷ lệ đóng góp còn lại trên doanh thu theo giả định |
 | Expected value | Trung bình kỳ vọng theo xác suất, không là bảo đảm |
 | Breakeven | Hòa vốn: lợi ích bằng chi phí |
-| Greedy heuristic | Chọn từng bước theo tiêu chí ưu tiên, không bảo đảm tốt nhất toàn cục |
+| ILP | Quy hoạch tuyến tính nguyên; trong dự án lựa chọn là biến nhị phân |
 | Snapshot | Bản chụp dữ liệu/kết quả ở thời điểm lưu |
 | Idempotency | Gửi lại cùng yêu cầu không vô tình tạo thêm cùng công việc |
 | Calibration | Mức khớp giữa xác suất dự báo và tần suất thực tế |
@@ -772,7 +765,7 @@ Các đường dẫn dưới đây tính từ thư mục gốc dự án. Có th�
 | SHAP và importance | `src/churn_retention/ml/explainability/shap_explainer.py` |
 | Công thức đơn lẻ | `src/churn_retention/modules/retention/policy.py` |
 | Điều kiện gói, tính toàn bộ lựa chọn | `src/churn_retention/modules/retention/use_cases.py` |
-| Greedy và vét cạn | `src/churn_retention/modules/retention/budget.py` |
+| ILP và oracle vét cạn | `src/churn_retention/modules/retention/budget.py` |
 | Diễn giải/tư vấn | `src/churn_retention/modules/retention/service_advisor.py` |
 | API và kế hoạch hiện tại | `src/churn_retention/entrypoints/tabler/app.py`, `service.py` |
 | Kiểm tra CSV | `src/churn_retention/modules/datasets/validate.py` |
@@ -792,4 +785,4 @@ Nguồn thuật toán để đọc thêm:
 - [CatBoost feature importance](https://catboost.ai/docs/en/concepts/fstr).
 - [SHAP TreeExplainer: phân biệt raw và probability](https://shap.readthedocs.io/en/stable/generated/shap.TreeExplainer.html).
 
-**Checklist khi dùng tài liệu để trình bày:** gọi đúng CatBoost; phân biệt nhãn với dự báo; ghi đúng validation; nói CLV là proxy; nói u/e là giả định; phân biệt giảm tương đối với điểm phần trăm; không coi SHAP là nhân quả; không gọi greedy là tối ưu toàn cục; không gọi lợi ích kỳ vọng là tiền thực thu; không nhầm duyệt/lưu với gửi ưu đãi.
+**Checklist khi dùng tài liệu để trình bày:** gọi đúng CatBoost; phân biệt nhãn với dự báo; ghi đúng validation; nói CLV là proxy; nói u/e là giả định; phân biệt giảm tương đối với điểm phần trăm; không coi SHAP là nhân quả; chỉ gọi ILP tối ưu khi bộ giải chứng nhận trong mô hình và sai số số học; không gọi lợi ích kỳ vọng là tiền thực thu; không nhầm duyệt/lưu với gửi ưu đãi.

@@ -1,0 +1,50 @@
+{
+  "dataset_rows": 7043,
+  "model": "catboost-20261018T130222-seed42",
+  "budget": 15000,
+  "margin": 0.5,
+  "horizon_months": 12,
+  "results": {
+    "baseline_demo_06_01": {
+      "eligible": 5163,
+      "selected": 1679,
+      "cost": 15000.0,
+      "benefit": 42503.40955173664,
+      "net": 27503.409551736637,
+      "roi": 1.8335606367824424,
+      "high_risk": 66,
+      "seconds": 0.59430379999867,
+      "packages": {
+        "A0": 3484,
+        "A2": 1568,
+        "A1": 111
+      },
+      "optimization": null
+    },
+    "ilp": {
+      "eligible": 5163,
+      "selected": 1288,
+      "cost": 15000.0,
+      "benefit": 44864.86027616856,
+      "net": 29864.860276168558,
+      "roi": 1.9909906850779038,
+      "high_risk": 66,
+      "seconds": 1.6919125000003987,
+      "packages": {
+        "A0": 3875,
+        "A2": 901,
+        "A3": 345,
+        "A1": 42
+      },
+      "optimization": {
+        "algorithm": "ilp-highs-v1",
+        "solver": "SciPy / HiGHS",
+        "status": "optimal",
+        "mip_gap": 0.0,
+        "nodes": 1,
+        "seconds": 1.6916,
+        "objective": 29864.860276168558
+      }
+    }
+  }
+}
