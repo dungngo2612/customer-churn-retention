@@ -1,4 +1,4 @@
-/* Main screens separate Executive Snapshot, Diagnostics, Decision/Budget, and Execution. */
+/* Main screens separate Executive Snapshot, Decision/Budget, Execution, and Data/Model setup. */
 'use strict';
 let importanceData = null;
 
@@ -21,51 +21,69 @@ function campaignTabs(active, count = '') {
 function overview() {
   const o = state.overview, t = o.budgeted, s = o.scenario, rows = o.budget_breakdown;
   const risks = o.risk_distribution || [];
+  const riskColors = {high:'#b97484',medium:'#c59b49',low:'#2d8b8b'};
+  const activeRows = rows.filter(r => r.code !== 'A0');
+  const a0Row = rows.find(r => r.code === 'A0') || {count: 0};
   state.scope = 'budgeted';
+
+  const riskBody = t.eligible && risks.length ? `<div class="card-body">
+    <div class="tier-stacked-bar" aria-hidden="true">${risks.map(r => {
+      const pct = t.eligible ? (r.count / t.eligible) * 100 : 0;
+      return r.count ? `<span style="width:${Math.max(2.5, pct).toFixed(2)}%;background:${riskColors[r.key] || '#628bbb'}" title="${esc(r.label)}: ${number(r.count)}"></span>` : '';
+    }).join('')}</div>
+    <div class="tier-list">${risks.map(r => {
+      const share = t.eligible ? r.count / t.eligible : 0;
+      const sel = r.selected ?? 0;
+      const cov = r.count ? sel / r.count : 0;
+      return `<a class="tier-row" href="${selectedCustomersURL({action:'all',risk:r.key})}">
+        <div class="tier-row-head">
+          <span class="tier-name"><span class="legend-dot" style="background:${riskColors[r.key] || '#628bbb'}"></span>${esc(r.label)}</span>
+          <span class="tier-count">${number(r.count)} khách <small>(${percent(share)})</small> ${icon('arrow')}</span>
+        </div>
+        <div class="tier-cov-track" aria-hidden="true"><span style="width:${(cov * 100).toFixed(1)}%;background:${riskColors[r.key] || '#628bbb'}"></span></div>
+        <div class="tier-cov-note">Đã chọn giữ chân: <strong>${number(sel)} / ${number(r.count)}</strong> (${percent(cov)})</div>
+      </a>`;
+    }).join('')}</div>
+  </div>` : empty('Chưa có khách đủ điều kiện', 'Cần khách chưa rời bỏ và đã sử dụng dịch vụ hơn 0 tháng.');
+
+  const allocPct = t.eligible ? (t.selected / t.eligible) * 100 : 0;
+  const allocBody = t.eligible ? `<div class="card-body">
+    <div class="alloc-split-head">
+      <span>Được chọn giữ chân: <strong>${number(t.selected)}</strong> (${percent(t.eligible ? t.selected / t.eligible : 0)})</span>
+      <span>Chưa chọn A0: <strong>${number(a0Row.count)}</strong> (${percent(t.eligible ? a0Row.count / t.eligible : 0)})</span>
+    </div>
+    <div class="alloc-split-bar" aria-hidden="true"><span style="width:${allocPct.toFixed(2)}%"></span></div>
+    <div class="tier-list mt-3">${activeRows.map(r => {
+      const shareSelected = t.selected ? r.count / t.selected : 0;
+      const barW = r.count ? Math.max(3, shareSelected * 100) : 0;
+      return `<a class="tier-row" href="${selectedCustomersURL({action:r.code})}">
+        <div class="tier-row-head">
+          <span class="tier-name">${badge(r.code)} <span>${esc(r.name)}</span></span>
+          <span class="tier-count">${number(r.count)} khách <small>(${percent(shareSelected)} gói)</small> ${icon('arrow')}</span>
+        </div>
+        <div class="tier-cov-track" aria-hidden="true"><span style="width:${barW.toFixed(1)}%;background:${colors[r.code]}"></span></div>
+        <div class="tier-cov-note">Chi phí: ${money(r.cost)} · Giá trị ròng: <strong class="${r.net < 0 ? 'negative' : 'positive'}">${money(r.net)}</strong></div>
+      </a>`;
+    }).join('')}</div>
+  </div>
+  <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span>Mỗi khách tối đa một gói · Nhóm A0 không phát sinh chi phí.</span>
+    <a href="#/budget">Đối chiếu mục tiêu & bảng chi tiết ${icon('arrow')}</a>
+  </div>` : empty('Chưa có khách đủ điều kiện', 'Cần khách chưa rời bỏ và đã sử dụng dịch vụ hơn 0 tháng.');
+
   $('#main-content').innerHTML = header('Tổng quan giữ chân khách hàng',
     'Ảnh chụp điều hành của kế hoạch hiện tại; đối chiếu ngân sách chi tiết tại Ngân sách và xử lý từng người tại Khách hàng.',
     button('Tải báo cáo (.md)', 'download', 'data-report="budgeted"') +
     `<a class="btn btn-outline-secondary" href="${selectedCustomersURL()}">${icon('users')}Xử lý khách được chọn</a>` +
-    button('Tối ưu & lưu chiến dịch', 'arrow', 'data-go="budget"', true)) +
+    `<a class="btn btn-primary" href="#/budget">${icon('arrow')}Tối ưu & lưu chiến dịch</a>`) +
     context() + planCaption() + `<div class="stats-grid">` +
     kpi('Khách đủ điều kiện', number(t.eligible), `Trong ${number(o.rows)} hồ sơ · Đã duyệt ${number(o.approved_count || 0)}`, 'users', '<span class="tag tag-gray">Đang hoạt động</span>') +
     kpi('Được chọn giữ chân', number(t.selected), `Giữ thêm kỳ vọng ${number(t.expected_retained, 2)} khách`, 'target', `<span class="tag tag-blue">${percent(t.eligible ? t.selected/t.eligible : 0)} tệp</span>`) +
     kpi('Ngân sách đã phân bổ', money(t.cost), `Trần ${money(s.budget)} · TB ${money(t.selected ? t.cost/t.selected : 0, 2)}/khách`, 'wallet', `<span class="tag tag-gray">${percent(s.budget ? t.cost/s.budget : 0)} trần</span>`) +
     kpi('Giá trị ròng kỳ vọng', money(t.net), `Lợi ích gộp ${money(t.benefit)}`, 'trend', `<span class="tag tag-teal">ROI ${percent(t.roi)}</span>`, true) + `</div>` +
-    `<div class="chart-grid">` +
-    card('Phân bố rủi ro tệp đủ điều kiện', 'Bấm vào một mức rủi ro để lọc ngay danh sách khách hàng tương ứng.',
-      `<div class="chart-shell"><div id="risk-dist-chart" class="chart" data-label="Số khách theo mức rủi ro cao, trung bình và thấp"></div></div>
-      <div class="card-footer d-flex flex-wrap gap-3">${risks.map(r => `<a href="${selectedCustomersURL({action:'all',risk:r.key})}">${esc(r.label)}: <strong>${number(r.count)}</strong> (${percent(t.eligible ? r.count/t.eligible : 0)})</a>`).join('')}</div>`) +
-    card('Phân bổ gói giữ chân', 'Mỗi khách được chọn tối đa một gói trong ngân sách.',
-      `<div class="chart-shell"><div id="allocation-chart" class="chart" data-label="Số khách được phân bổ theo từng gói; số liệu đầy đủ trong chú thích"></div></div>
-      <div class="card-body pt-0"><ul class="package-legend">${rows.map(row => `<li><span class="legend-label"><span class="legend-dot" style="background:${colors[row.code]}"></span>
-        ${badge(row.code)} ${esc(row.code === 'A0' ? 'Chưa chọn gói trả phí' : row.name)}</span><strong>${number(row.count)} (${percent(t.eligible ? row.count/t.eligible : 0)})</strong></li>`).join('')}</ul></div>
-      <div class="card-footer"><a href="#/budget">Xem bảng chi tiết & đối chiếu hiệu quả từng gói ${icon('arrow')}</a></div>`) + `</div>`;
-
-  if (t.eligible && risks.length) {
-    const riskColors = {high:'#b97484',medium:'#c59b49',low:'#2d8b8b'};
-    chart('risk-dist-chart', [{type:'bar',x:risks.map(r=>r.label),y:risks.map(r=>r.count),
-      marker:{color:risks.map(r=>riskColors[r.key]||'#628bbb'),cornerradius:4},width:.45,
-      text:risks.map(r=>`${number(r.count)} (${percent(t.eligible ? r.count/t.eligible : 0)})`),textposition:'outside',cliponaxis:false,
-      customdata:risks.map(r=>r.key),hovertemplate:'%{x}: %{text}<br>Bấm để lọc danh sách<extra></extra>'}],
-    {margin:{l:50,r:20,t:28,b:45},yaxis:{title:{text:'Số khách hàng',font:{size:10}},range:[0,Math.max(10,...risks.map(r=>r.count))*1.22]}});
-    const riskEl = document.getElementById('risk-dist-chart');
-    if (riskEl && riskEl.on) {
-      riskEl.on('plotly_click', ev => {
-        const key = ev?.points?.[0]?.customdata;
-        if (key) location.hash = selectedCustomersURL({action:'all',risk:key});
-      });
-    }
-  } else {
-    $('#risk-dist-chart').innerHTML = empty('Chưa có khách đủ điều kiện', 'Cần khách chưa rời bỏ và đã sử dụng dịch vụ hơn 0 tháng.');
-  }
-
-  if (t.eligible) chart('allocation-chart', [{type:'pie',hole:.78,values:rows.map(row => row.count),labels:rows.map(row => row.code),
-    sort:false,direction:'clockwise',textinfo:'none',marker:{colors:rows.map(row => colors[row.code]),line:{width:2,color:'rgba(0,0,0,0)'}},
-    customdata:rows.map(row => `${row.code === 'A0' ? 'Chưa chọn gói trả phí' : row.name} · ${number(row.count)} khách`),
-    hovertemplate:'%{customdata}<br>%{percent}<extra></extra>'}],
-  {margin:{l:20,r:20,t:15,b:15},annotations:[{text:`<b>${number(t.eligible)}</b><br><span style="font-size:10px">Khách đủ điều kiện</span>`,showarrow:false,x:.5,y:.5,font:{size:22}}]});
-  else $('#allocation-chart').innerHTML = empty('Chưa có khách đủ điều kiện', 'Cần khách chưa rời bỏ và đã sử dụng dịch vụ hơn 0 tháng.');
+    `<div class="equal-grid">` +
+    card('Phân bố rủi ro & độ phủ giữ chân', 'Tỷ trọng từng nhóm rủi ro và mức độ được chọn gói trong kế hoạch; bấm để lọc danh sách.', riskBody) +
+    card('Phân bổ gói giữ chân', 'Tỷ lệ được giữ chân toàn tệp và cơ cấu theo từng gói A1, A2, A3; bấm vào gói để xem khách.', allocBody) + `</div>`;
 }
 
 async function customers(token) {
@@ -77,45 +95,9 @@ async function customers(token) {
       <header class="card-header"><div><h2 class="card-title">Kết quả tra cứu khách hàng</h2>
         <p class="card-description" id="list-count">Đang nạp danh sách…</p></div></header>
       <div id="customer-results"></div>
-      <div id="customer-list-error" class="form-error m-3" hidden role="alert"></div>
+      <div id="customer-list-error" class="form-error m-3" role="alert" tabindex="-1" hidden></div>
     </section><p class="form-hint mt-3">CSV tại đây xuất danh sách tạm theo bộ lọc hiện tại (gồm kênh chăm sóc và dịch vụ gợi ý). Danh sách chính thức để triển khai và theo dõi trạng thái được xuất tại <strong>Ngân sách & chiến dịch → Đã lưu</strong>.</p>`;
   await loadCustomers(token);
-}
-
-async function analysis(token) {
-  const d = await api('/analysis');
-  if (token !== state.render) return;
-  importanceData = d;
-  const groupNames = {Contract:'hợp đồng',InternetService:'dịch vụ Internet',TechSupport:'hỗ trợ kỹ thuật',PaymentMethod:'thanh toán'};
-  const filterParam = {Contract:'contract',InternetService:'internet',TechSupport:'tech_support',PaymentMethod:'payment'};
-  $('#main-content').innerHTML = header('Hiểu rủi ro rời bỏ', 'Khám phá phân khúc rủi ro từ dữ liệu lịch sử toàn tệp và đối chiếu với yếu tố mô hình.') + context() +
-    `<div class="stats-grid">` + kpi('Tổng hồ sơ lịch sử',number(d.rows),'Toàn bộ dữ liệu đã nạp','users') +
-    kpi('Đã rời bỏ (lịch sử)',number(d.observed_churn),'Theo nhãn rời bỏ đã ghi nhận','target') +
-    kpi('Tỷ lệ rời bỏ quan sát',percent(d.observed_rate),'Thống kê từ tập dữ liệu lịch sử','chart') +
-    kpi('Cước tháng bình quân',money(d.monthly_mean,2),`Thời gian sử dụng TB ${number(d.tenure_mean,1)} tháng`,'wallet') + `</div>` +
-    `<div class="info-strip section-gap">${icon('info')}<p>Các biểu đồ dưới đây mô tả <strong>dữ liệu lịch sử toàn tệp</strong> (không giới hạn ở nhóm đủ điều kiện). Bấm vào một cột hoặc liên kết dưới chân thẻ để lọc nhanh nhóm khách đó tại trang <strong>Khách hàng</strong>.</p></div>` +
-    `<div class="equal-grid">` + Object.entries(d.groups).map(([key,rows]) => card('Rời bỏ theo '+groupNames[key],
-      'Tỷ lệ đã rời bỏ trong từng nhóm · bấm để lọc danh sách.', `<div class="chart-shell"><div id="analysis-${key}" class="chart"></div></div>
-      <div class="card-footer d-flex flex-wrap gap-2">${rows.map(row => `<a class="segment-link" href="${selectedCustomersURL({action:'all',[filterParam[key]]:row.group})}">${esc(vi(row.group))}: <strong>${percent(row.mean)}</strong> (${number(row.count)})</a>`).join(' · ')}</div>`)).join('') + `</div>` +
-    `<details class="card compact-details section-gap" id="model-details"><summary>${icon('chart')} Phân tích mô hình: 10 yếu tố quan trọng nhất
-      <span class="chevron">${icon('down')}</span></summary><div class="card-body">
-      <p class="form-hint">Biểu đồ thể hiện mức độ đóng góp tổng thể của từng đặc trưng trong mô hình CatBoost trên toàn bộ dữ liệu. Để xem lý do dự đoán riêng từng người, hãy mở hồ sơ tại trang Khách hàng.</p>
-      ${d.importance.length ? `<div id="importance-chart" class="chart chart-tall"></div>` : '<p>Chưa có dữ liệu độ quan trọng cho mô hình này.</p>'}</div></details>`;
-  Object.entries(d.groups).forEach(([key,rows]) => {
-    chart('analysis-'+key, [{type:'bar',x:rows.map(row => vi(row.group)),y:rows.map(row => row.mean*100),
-      marker:{color:rows.map((_,index) => ['#2d8b8b','#628bbb','#8ec4c9','#93a4b9'][index%4]),cornerradius:4},
-      text:rows.map(row => percent(row.mean)),textposition:'outside',cliponaxis:false,width:.4,
-      customdata:rows.map(row => row.group),hovertemplate:'%{x}: %{text}<br>Bấm để lọc khách nhóm này<extra></extra>'}],
-    {margin:{l:45,r:20,t:30,b:key === 'PaymentMethod' ? 78 : 55},
-      yaxis:{ticksuffix:'%',range:[0,Math.min(100,Math.max(10,...rows.map(row => row.mean*100))*1.23)]},xaxis:{tickfont:{size:10}}});
-    const el = document.getElementById('analysis-'+key);
-    if (el && el.on) {
-      el.on('plotly_click', ev => {
-        const val = ev?.points?.[0]?.customdata;
-        if (val != null) location.hash = selectedCustomersURL({action:'all',[filterParam[key]]:val});
-      });
-    }
-  });
 }
 
 async function budget(token) {
@@ -237,21 +219,43 @@ async function campaigns(token) {
   if (selected && list.some(item => item.id === selected)) await campaignDetail(selected,1,token);
 }
 
+async function loadModelImportance() {
+  const box = $('#model-importance-body');
+  if (!box || box.dataset.loaded) return;
+  box.dataset.loaded = 'true';
+  box.innerHTML = '<p role="status">Đang nạp độ quan trọng của mô hình…</p>';
+  try {
+    const data = importanceData || await api('/analysis');
+    importanceData = data;
+    if (!box.isConnected) return;
+    if (!data.importance.length) { box.innerHTML = '<p>Chưa có dữ liệu độ quan trọng cho mô hình này.</p>'; return; }
+    box.innerHTML = `<p class="form-hint">10 đặc trưng có sức ảnh hưởng toàn cục lớn nhất trong mô hình CatBoost đang dùng (trên ${number(data.rows)} hồ sơ). Để xem lý do dự đoán riêng từng người, hãy mở hồ sơ khách hàng.</p><div id="importance-chart" class="chart chart-tall"></div>`;
+    chart('importance-chart', [{type:'bar',orientation:'h',x:data.importance.map(row => row.importance),
+      y:data.importance.map(row => data.feature_labels[row.feature] || row.feature),
+      text:data.importance.map(row => number(row.importance, 2)),textposition:'outside',cliponaxis:false,
+      marker:{color:'#2d8b8b',cornerradius:3},hovertemplate:'%{y}: %{x:.3f}<extra></extra>'}],
+    {margin:{l:175,r:45,t:10,b:45},yaxis:{autorange:'reversed'},xaxis:{title:{text:'Độ quan trọng (%)',font:{size:10}},range:[0,Math.max(10,...data.importance.map(r=>r.importance))*1.18]}});
+  } catch (e) {
+    if (box.isConnected) { box.dataset.loaded = ''; box.innerHTML = `<p role="alert">${esc(e.message)}</p>`; }
+  }
+}
+
 async function dataPage(token) {
   const o = state.overview;
-  $('#main-content').innerHTML = header('Dữ liệu & thiết lập', 'Quản lý nguồn dữ liệu đầu vào và xem cấu hình mô phỏng đang áp dụng.') +
+  importanceData = null;
+  $('#main-content').innerHTML = header('Dữ liệu & thiết lập', 'Quản lý nguồn dữ liệu đầu vào, kiểm tra mô hình đang chạy và cấu hình mô phỏng.') +
     `<div class="equal-grid">` + card('Dữ liệu đang dùng','Thông tin nguồn đang được dùng cho kế hoạch hiện tại.',
     `<div class="card-body"><dl><div class="detail-row"><dt>Tệp dữ liệu</dt><dd>${esc(o.dataset)}</dd></div>
       <div class="detail-row"><dt>Tổng hồ sơ</dt><dd>${number(o.rows)}</dd></div>
       <div class="detail-row"><dt>Đủ điều kiện giữ chân</dt><dd>${number(o.budgeted.eligible)}</dd></div>
-      <div class="detail-row"><dt>Mô hình đang dùng</dt><dd>${esc(o.model_version)}</dd></div></dl>
+      <div class="detail-row"><dt>Mô hình đang dùng</dt><dd translate="no">${esc(o.model_version)}</dd></div></dl>
       <form id="upload-form"><label class="form-label" for="dataset-file">Thay dữ liệu bằng CSV mới</label>
         <input class="visually-hidden" tabindex="-1" id="dataset-file" name="file" type="file" accept=".csv,text/csv" required aria-describedby="file-hint">
         <div class="file-picker">${button('Chọn tệp CSV','file','type="button" id="choose-dataset"')}
           <span id="chosen-file-name" class="form-hint" role="status">Chưa chọn tệp</span></div>
         <p class="form-hint mt-2" id="file-hint">Tối đa 8 MB, cùng cấu trúc với dữ liệu hiện tại. App kiểm tra tệp, tự động dự báo rồi tính lại toàn bộ kế hoạch. Chiến dịch đã lưu vẫn được giữ.</p>
         ${button('Kiểm tra và áp dụng dữ liệu','upload','type="submit" disabled',true)}
-        <div id="upload-error" class="form-error" role="alert" hidden></div></form></div>`) +
+        <div id="upload-error" class="form-error" role="alert" tabindex="-1" hidden></div></form></div>`) +
     card('Kịch bản đang áp dụng','Các tham số này được giữ khi bạn tắt và mở lại app.',
     `<div class="card-body"><dl>
       <div class="detail-row"><dt>Mục tiêu tối ưu</dt><dd>${esc(objectiveLabel(o.scenario.objective))}</dd></div>
@@ -260,6 +264,8 @@ async function dataPage(token) {
       <div class="detail-row"><dt>Ngân sách</dt><dd>${money(o.scenario.budget)}</dd></div></dl>
       ${button('Chỉnh trong Kịch bản kinh tế','sliders','data-open-scenario')}
       <p class="form-hint mt-3">Tỷ lệ chấp nhận và hiệu quả gói là giả định mô phỏng. Các chiến dịch đã lưu giữ nguyên kết quả của lần lưu đó.</p></div>`) + `</div>` +
+    `<details class="card compact-details section-gap" id="model-details"><summary>${icon('chart')} Giải thích mô hình: 10 yếu tố quan trọng nhất
+      <span class="chevron">${icon('down')}</span></summary><div class="card-body" id="model-importance-body">Mở để xem mức độ đóng góp tổng thể của từng đặc trưng trong mô hình đang dùng.</div></details>` +
     `<details class="card compact-details section-gap" id="jobs-details"><summary>${icon('database')} Tác vụ hệ thống nâng cao (lưu batch predictions.db)
       <span class="chevron">${icon('down')}</span></summary><div class="card-body">
       <p class="form-hint">Việc tải CSV mới ở trên đã tự động chạy dự báo cho ứng dụng. Mục này chỉ dùng khi cần ghi riêng lịch sử dự báo theo lô vào <code>predictions.db</code>.</p>
@@ -271,14 +277,8 @@ async function dataPage(token) {
 document.addEventListener('toggle', event => {
   const target = event.target;
   if (!target.open) return;
-  if (target.id === 'model-details' && !target.dataset.drawn && importanceData?.importance.length) {
-    target.dataset.drawn = 'true';
-    const data = importanceData;
-    chart('importance-chart', [{type:'bar',orientation:'h',x:data.importance.map(row => row.importance),
-      y:data.importance.map(row => data.feature_labels[row.feature] || row.feature),
-      text:data.importance.map(row => number(row.importance, 2)),textposition:'outside',cliponaxis:false,
-      marker:{color:'#2d8b8b',cornerradius:3},hovertemplate:'%{y}: %{x:.3f}<extra></extra>'}],
-    {margin:{l:175,r:45,t:10,b:45},yaxis:{autorange:'reversed'},xaxis:{title:{text:'Độ quan trọng (%)',font:{size:10}},range:[0,Math.max(10,...data.importance.map(r=>r.importance))*1.18]}});
+  if (target.id === 'model-details') {
+    loadModelImportance();
   } else if (target.closest('#sensitivity-results') && !target.dataset.drawn && $('#sensitivity-results').dataset.mix) {
     target.dataset.drawn = 'true';
     const rows = JSON.parse($('#sensitivity-results').dataset.mix);

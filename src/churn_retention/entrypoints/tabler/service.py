@@ -261,10 +261,15 @@ class Workbench:
                       for a in self.scenario.configured_actions() if not a.is_no_action)
         unrestricted = totals(rec)
         probs = alloc["churn_prob"]
+        intervened = alloc["action_code"] != "A0"
+        risk_masks = [
+            ("high", "Cao (> 70%)", probs > .7),
+            ("medium", "Trung bình (40–70%)", probs.between(.4, .7)),
+            ("low", "Thấp (< 40%)", probs < .4),
+        ]
         risk_distribution = [
-            {"key": "high", "label": "Cao (> 70%)", "count": int((probs > .7).sum())},
-            {"key": "medium", "label": "Trung bình (40–70%)", "count": int(probs.between(.4, .7).sum())},
-            {"key": "low", "label": "Thấp (< 40%)", "count": int((probs < .4).sum())},
+            {"key": key, "label": label, "count": int(mask.sum()), "selected": int((mask & intervened).sum())}
+            for key, label, mask in risk_masks
         ]
         return clean({
             "version": self.version, "dataset": self.dataset_name, "rows": len(self.customers),
