@@ -1,5 +1,7 @@
 # Giữ chân khách hàng — Tabler / Ocean Depths
 
+Tra cứu khách hàng và xem kế hoạch ngân sách có vai trò riêng: mở **Khách hàng** từ menu sẽ hiện tất cả khách đủ điều kiện, với bộ lọc đã/chưa được chọn và từng gói. Trang **Phân bổ ngân sách** có phần **Xem nhanh** thu gọn mặc định, tối đa 10 khách; nút **Xem toàn bộ khách được chọn** chuyển sang trang Khách hàng, đặt lại tìm kiếm và lọc đúng nhóm trong kế hoạch. Hai nơi vẫn dùng chung gói và số tiền.
+
 Giao diện Tabler thực, tiếng Việt, chế độ sáng/tối, menu thu gọn và danh sách phân trang. Bản cải tiến `demo-06_01` dùng một kế hoạch ngân sách thống nhất cho tổng quan, danh sách, hồ sơ, phê duyệt và CSV. Backend dùng lại mô hình, công thức và cơ sở dữ liệu nghiệp vụ của dự án.
 
 ## Mở bản web

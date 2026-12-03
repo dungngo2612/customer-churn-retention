@@ -59,4 +59,7 @@ html[data-nav=collapsed] .ocean-sidebar .nav-link{justify-content:center!importa
 #chosen-file-name{min-width:0;overflow-wrap:anywhere;max-width:100%}
 .form-control:disabled{opacity:.65}
 .compact-details summary{scroll-margin-top:85px}
+.budget-customer-link{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:14px 0 22px;color:var(--o-muted);font-size:12px}
+#budget-preview summary>.tag{margin-left:auto;flex-shrink:0}
+#budget-preview summary>.chevron{margin-left:0}
 @media(max-width:600px){.plan-caption>a{margin-left:0;width:100%}.chosen-package{padding:15px}.profile-summary dt{min-height:32px}.chosen-package-heading h3{font-size:15px}}

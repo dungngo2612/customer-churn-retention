@@ -2,6 +2,10 @@
 'use strict';
 let importanceData = null;
 
+function selectedCustomersURL() {
+  return '#/customers?' + new URLSearchParams({page:1,page_size:10,search:'',action:'interventions',risk:'all',contract:'all',scope:'budgeted',folded:0});
+}
+
 function planCaption() {
   return `<div class="plan-caption">${icon('wallet')} Kế hoạch hiện tại · Ngân sách ${money(state.overview.scenario.budget)}
     <a href="#/budget">Xem phân bổ ${icon('arrow')}</a></div>`;
@@ -36,7 +40,7 @@ function overview() {
     card('Kết quả theo gói', 'Cùng kế hoạch với danh sách khách hàng và CSV xuất ra.', packageTable(rows,t.eligible), '', 'section-gap') +
     `<details class="card compact-details section-gap"><summary>${icon('users')} Xem ${o.priority.length} khách ưu tiên
       <span class="chevron">${icon('down')}</span></summary>${customerTable(o.priority)}
-      <div class="card-footer"><a href="#/customers">Mở toàn bộ danh sách khách được chọn →</a></div></details>
+      <div class="card-footer"><a href="${selectedCustomersURL()}">Mở toàn bộ danh sách khách được chọn →</a></div></details>
     <details class="card compact-details section-gap" id="economics-details"><summary>${icon('chart')} Phân tích kinh tế mở rộng
       <span class="chevron">${icon('down')}</span></summary><div class="card-body">
       <h3 class="section-headline">So sánh hiệu quả các gói trong kế hoạch</h3><div id="package-economics-chart" class="chart"></div>
@@ -64,15 +68,15 @@ async function customers(token) {
   // The operational list and its drawer always use the same budgeted plan.
   state.customer.scope = 'budgeted';
   $('#main-content').innerHTML = header('Danh sách khách hàng',
-    'Xem gói được chọn, nhận định từ hồ sơ và chuẩn bị chăm sóc khách hàng.', button('Xuất danh sách đã lọc','download','id="export-customers"')) +
+    'Tra cứu khách đủ điều kiện giữ chân, gồm cả khách đã và chưa được chọn trong kế hoạch.', button('Xuất danh sách đã lọc','download','id="export-customers"')) +
     context() + planCaption() + `<section class="card">${customerFilters()}
-      <header class="card-header"><div><h2 class="card-title">Khách hàng trong kế hoạch</h2>
+      <header class="card-header"><div><h2 class="card-title">Kết quả tra cứu khách hàng</h2>
         <p class="card-description" id="list-count">Đang nạp danh sách…</p></div>
         <button class="btn btn-outline-secondary" id="fold-list" aria-expanded="${!state.folded}" aria-controls="customer-results">
           ${icon('users')}${state.folded ? 'Mở danh sách' : 'Thu gọn danh sách'}</button></header>
       <div id="customer-results" ${state.folded ? 'hidden' : ''}></div>
       <div id="customer-list-error" class="form-error m-3" hidden role="alert"></div>
-    </section><p class="form-hint mt-3">Mặc định hiển thị khách đã được chọn gói giữ chân. Chọn “Tất cả khách đủ điều kiện” để xem thêm nhóm chưa được phân bổ gói trả phí.</p>`;
+    </section><p class="form-hint mt-3">Lọc “Được chọn giữ chân” để xem khách có gói A1, A2 hoặc A3; “Chưa được chọn” là nhóm A0. Gói và số tiền luôn theo kế hoạch ngân sách hiện tại.</p>`;
   await loadCustomers(token);
 }
 
@@ -122,16 +126,18 @@ async function budget(token) {
         <div class="detail-row"><dt>Tỷ lệ sử dụng</dt><dd>${percent(s.budget ? t.cost/s.budget : 0)}</dd></div></dl>
       ${button('Điều chỉnh kịch bản','sliders','data-open-scenario')}</div>`) +
     card('Phương án theo gói','Mỗi khách được chọn tối đa một gói; A0 là chưa chọn gói trả phí.',packageTable(o.budget_breakdown,t.eligible)) + `</div>` +
-    card('Khách được chọn giữ chân','Gói trong hồ sơ và nút duyệt khớp với danh sách này.', `<div id="budget-customers"><div class="card-body">Đang nạp danh sách…</div></div>`,
-      '<a class="btn btn-outline-secondary" href="#/customers">Mở danh sách đầy đủ</a>','section-gap') +
+    `<details class="card compact-details section-gap" id="budget-preview"><summary>${icon('users')} Xem nhanh khách được chọn giữ chân
+      <span class="tag tag-teal">${number(t.selected)} khách</span><span class="chevron">${icon('down')}</span></summary>
+      <div class="card-body"><p class="form-hint mb-0">${t.selected ? `Hiển thị ${Math.min(10,t.selected)} khách đầu tiên của kế hoạch. Tìm kiếm, lọc và xem toàn bộ danh sách tại trang Khách hàng.` : 'Chưa có khách được chọn trong kế hoạch hiện tại.'}</p></div>
+      ${t.selected ? customerTable(o.priority) : ''}</details>
+    <div class="budget-customer-link"><span>${number(t.selected)} khách được chọn trong kế hoạch hiện tại</span>
+      <a class="btn btn-outline-secondary" href="${selectedCustomersURL()}">Xem toàn bộ khách được chọn ${icon('arrow')}</a></div>` +
     `<details class="card compact-details section-gap" id="sensitivity-details"><summary>${icon('chart')} Kiểm tra kế hoạch khi biên lợi nhuận thay đổi
       <span class="chevron">${icon('down')}</span></summary><div class="card-body">
       <p class="form-hint">Nếu lợi nhuận trên doanh thu thấp hơn dự kiến, kế hoạch giữ chân còn hiệu quả không?
         Bảng dưới tính lại phương án ở từng mức biên lợi nhuận, giữ nguyên ngân sách ${money(s.budget)}, kỳ hạn ${s.horizon_months} tháng và tham số gói.
         Đây là các kịch bản tham khảo, chưa thay đổi kế hoạch đang áp dụng.</p><div id="sensitivity-results"></div>
     </div></details>` + formulas();
-  const page = await api('/customers?scope=budgeted&page_size=10&action=interventions');
-  if (token === state.render) $('#budget-customers').innerHTML = customerTable(page.items) + pagination(page,'budget',false);
 }
 
 async function sensitivity() {
