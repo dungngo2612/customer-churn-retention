@@ -107,7 +107,7 @@ async function profile(id) {
         </details>
         ${profileComparison(d)}
         ${profileRisk(d)}
-        <details class="card compact-details profile-section"><summary>Kịch bản cuộc gọi & dịch vụ gợi ý <span class="chevron">${icon('down')}</span></summary>
+        <details class="card compact-details profile-section"><summary>Dịch vụ gợi ý <span class="chevron">${icon('down')}</span></summary>
           <div class="card-body"><p class="form-hint">Bản nháp dựa trên gói ${esc(r.action_code)} đang chọn. Nhân viên điều chỉnh theo chính sách và trao đổi thực tế.</p>
             ${a.extended_services.map(item => `<div class="callout mb-3"><strong>${esc(item.title)}</strong><br>${esc(item.description)}
               <div class="form-hint">${esc(item.precondition)}</div></div>`).join('')}
