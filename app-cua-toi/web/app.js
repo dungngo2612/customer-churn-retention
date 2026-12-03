@@ -107,7 +107,7 @@ function updateChrome(){
   $('#topbar-section').textContent=routes[navPage][0];
   $('.sidebar-bottom .nav-link').classList.toggle('active',state.page==='data');
   $('#dataset-chip').textContent=state.overview?`${number(state.overview.rows)} hồ sơ · CatBoost`:'Đang nạp dữ liệu…';
-  document.title=routes[state.page][0]+' · demo-06_02 · Giữ chân khách hàng';paintIcons();
+  document.title=routes[state.page][0]+' · demo-06_03 · Giữ chân khách hàng';paintIcons();
 }
 function closeMobile(){document.documentElement.classList.remove('nav-open');$('#sidebar-backdrop').hidden=true;updateNavButton();}
 function updateNavButton(){const mobile=matchMedia('(max-width:900px)').matches,expanded=mobile?document.documentElement.classList.contains('nav-open'):document.documentElement.dataset.nav!=='collapsed';$('#sidebar').inert=mobile&&!expanded;const label=expanded?'Thu gọn menu':'Mở rộng menu';$('#nav-toggle').setAttribute('aria-expanded',String(expanded));$('#nav-toggle').setAttribute('aria-label',label);$('#nav-toggle').title=label;}

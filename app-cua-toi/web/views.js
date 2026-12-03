@@ -207,7 +207,7 @@ async function dataPage(token) {
     `<div class="card-body"><dl><div class="detail-row"><dt>Biên lợi nhuận</dt><dd>${percent(o.scenario.margin)}</dd></div>
       <div class="detail-row"><dt>Kỳ hạn</dt><dd>${o.scenario.horizon_months} tháng</dd></div>
       <div class="detail-row"><dt>Ngân sách</dt><dd>${money(o.scenario.budget)}</dd></div>
-      <div class="detail-row"><dt>Phiên bản giao diện</dt><dd>demo-06_02 · Ocean Depths (ILP)</dd></div></dl>
+      <div class="detail-row"><dt>Phiên bản giao diện</dt><dd>demo-06_03 · Ocean Depths (ILP)</dd></div></dl>
       ${button('Sửa kịch bản','sliders','data-open-scenario')}
       <p class="form-hint mt-3">Tỷ lệ chấp nhận và hiệu quả gói là giả định mô phỏng. Các chiến dịch đã lưu giữ nguyên kết quả của lần lưu đó.</p></div>`) + `</div>` +
     card('Lịch sử chạy dự báo','Lưu kết quả dự báo theo từng lần xử lý dữ liệu.',
