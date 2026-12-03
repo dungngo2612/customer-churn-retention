@@ -77,11 +77,11 @@ async function profile(id) {
       <div class="eyebrow">HỒ SƠ KHÁCH HÀNG</div><h2>${esc(id)}</h2></div>
       <button class="btn btn-icon btn-ghost-secondary" data-close-dialog aria-label="Đóng hồ sơ">${icon('x')}</button></header>
       <div class="dialog-body">
-        <div class="plan-caption">${icon('wallet')} Kế hoạch hiện tại · Ngân sách ${money(d.plan.budget)}</div>
+        <div class="plan-caption">${icon('wallet')} ${objectiveLabel(d.plan.objective)} · Ngân sách ${money(d.plan.budget)}</div>
         <dl class="profile-summary">
           <div><dt>Rủi ro rời bỏ</dt><dd>${percent(r.churn_prob)}</dd></div>
           <div><dt>Sau gói được chọn (kỳ vọng)</dt><dd>${percent(r.churn_prob_after)}</dd></div>
-          <div><dt>Giá trị ròng kỳ vọng</dt><dd class="positive">${money(r.net_value, 2)}</dd></div>
+          <div><dt>Giá trị ròng kỳ vọng</dt><dd class="${r.net_value < 0 ? 'negative' : 'positive'}">${money(r.net_value, 2)}</dd></div>
         </dl>
         <section class="profile-section chosen-package" aria-labelledby="chosen-package-title">
           <div class="chosen-package-heading"><div><div class="eyebrow">GÓI ĐƯỢC CHỌN</div>
@@ -96,6 +96,7 @@ async function profile(id) {
             `data-approve="${esc(id)}" data-action="${esc(r.action_code)}" data-version="${d.version}" ${approved ? 'disabled' : ''}`, true) : ''}
           <p class="form-hint mt-2 mb-0">Duyệt chỉ ghi nhận trong phiên làm việc, chưa gửi ưu đãi cho khách hàng. Lưu chiến dịch để giữ bản phân bổ.</p>
         </section>
+        ${r.net_value < 0 ? '<div class="callout profile-section">Gói này có giá trị ròng âm cho riêng khách, được chọn để tăng số khách giữ thêm kỳ vọng. Tổng kế hoạch vẫn không âm.</div>' : ''}
         <section class="profile-section"><h3>Nhận định từ hồ sơ</h3>
           <p class="profile-assessment">${esc(a.assessment_summary)}</p>
           <ul class="note-list">${drivers.map(text => `<li>${esc(text)}</li>`).join('')}</ul>

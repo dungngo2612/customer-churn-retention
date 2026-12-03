@@ -106,6 +106,10 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
     def sensitivity(scope: str = "budgeted"):
         return service.sensitivity(scope)
 
+    @app.get("/api/objectives/compare")
+    def compare_objectives():
+        return service.compare_objectives()
+
     @app.get("/api/report")
     def report(scope: str = "budgeted"):
         if scope not in {"unrestricted", "budgeted"}:
@@ -119,12 +123,18 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
         text += f"Mô hình: {overview['model_version']} · Phiên bản kịch bản: {overview['version']}\n\n"
         text += "Phạm vi: " + ("Trong ngân sách" if scope == "budgeted" else "Chưa giới hạn ngân sách") + "\n\n"
         text += f"Giả định: biên lợi nhuận {scenario['margin']:.1%}, kỳ hạn {scenario['horizon_months']} tháng; ngân sách {scenario['budget']:,.2f} USD.\n\n"
+        report_objective = scenario['objective'] if scope == 'budgeted' else 'profit'
+        text += "Mục tiêu: " + ("Tối đa giá trị ròng kỳ vọng" if report_objective == 'profit' else "Tối đa khách giữ thêm kỳ vọng, tổng giá trị ròng không âm") + ".\n\n"
+        text += f"Khách giữ thêm kỳ vọng: {summary['expected_retained']:.3f} người (tổng p trước trừ p sau; mô phỏng, không phải số đã giữ thực tế).\n\n"
         text += f"- Đủ điều kiện: {summary['eligible']:,} khách (chưa rời bỏ, thời gian sử dụng > 0).\n"
         text += f"- Được đề xuất giữ chân: {summary['selected']:,} khách.\n"
         for label, key in (("Chi phí kỳ vọng", "cost"), ("Lợi ích gộp kỳ vọng", "benefit"), ("Giá trị ròng kỳ vọng", "net")):
             text += f"- {label}: {summary[key]:,.2f} USD.\n"
         text += "- ROI: " + (f"{summary['roi']:.2%}" if summary["roi"] is not None else "Không xác định (chi phí bằng 0)") + ".\n\n"
-        text += f"Bộ giải kế hoạch hiện tại: {overview['optimization']['solver']} · Trạng thái: {overview['optimization']['status']} · MIP gap: {overview['optimization']['mip_gap']}.\n\n"
+        if scope == 'budgeted':
+            text += f"Bộ giải kế hoạch hiện tại: {overview['optimization']['solver']} · Trạng thái: {overview['optimization']['status']} · MIP gap: {overview['optimization']['mip_gap']}.\n\n"
+        else:
+            text += "Đây là tham khảo xét riêng từng khách theo giá trị ròng, không phải kế hoạch ILP đang áp dụng.\n\n"
         text += "| Gói | Tên | Khách | Chi phí (USD) | Giá trị ròng (USD) |\n|---|---|---:|---:|---:|\n"
         for row in breakdown:
             text += f"| {row['code']} | {row['name']} | {row['count']} | {row['cost']:.2f} | {row['net']:.2f} |\n"

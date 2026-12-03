@@ -7,7 +7,7 @@ function selectedCustomersURL() {
 }
 
 function planCaption() {
-  return `<div class="plan-caption">${icon('wallet')} Kế hoạch hiện tại · Ngân sách ${money(state.overview.scenario.budget)}
+  return `<div class="plan-caption">${icon('wallet')} ${objectiveLabel(state.overview.scenario.objective)} · Ngân sách ${money(state.overview.scenario.budget)}
     <a href="#/budget">Xem phân bổ ${icon('arrow')}</a></div>`;
 }
 
@@ -38,10 +38,7 @@ function overview() {
       <div class="card-body pt-0"><ul class="package-legend">${rows.map(row => `<li><span class="legend-label"><span class="legend-dot" style="background:${colors[row.code]}"></span>
         ${badge(row.code)} ${esc(row.code === 'A0' ? 'Chưa chọn gói trả phí' : row.name)}</span><strong>${number(row.count)}</strong></li>`).join('')}</ul></div>`) + `</div>` +
     card('Kết quả theo gói', 'Cùng kế hoạch với danh sách khách hàng và CSV xuất ra.', packageTable(rows,t.eligible), '', 'section-gap') +
-    `<details class="card compact-details section-gap"><summary>${icon('users')} Xem ${o.priority.length} khách ưu tiên
-      <span class="chevron">${icon('down')}</span></summary>${customerTable(o.priority)}
-      <div class="card-footer"><a href="${selectedCustomersURL()}">Mở toàn bộ danh sách khách được chọn →</a></div></details>
-    <details class="card compact-details section-gap" id="economics-details"><summary>${icon('chart')} Phân tích kinh tế mở rộng
+    `<details class="card compact-details section-gap" id="economics-details"><summary>${icon('chart')} Phân tích kinh tế mở rộng
       <span class="chevron">${icon('down')}</span></summary><div class="card-body">
       <h3 class="section-headline">So sánh hiệu quả các gói trong kế hoạch</h3><div id="package-economics-chart" class="chart"></div>
       <h3 class="section-headline mt-4">Đối chiếu trước và sau phân bổ ngân sách</h3>
@@ -113,11 +110,16 @@ async function budget(token) {
   const o = state.overview, t = o.budgeted, s = o.scenario;
   $('#main-content').innerHTML = header('Phân bổ ngân sách giữ chân',
     'Chọn khách và gói giữ chân trong giới hạn ngân sách đang áp dụng.', button('Lưu chiến dịch','save','data-save-campaign',true)) +
-    context() + campaignTabs('budget') + `<div class="stats-grid">` +
+    context() + campaignTabs('budget') +
+    card('Mục tiêu kế hoạch: ' + objectiveLabel(s.objective),
+      'Hai chế độ đều dùng ILP, cùng ngân sách và giả định. Đổi mục tiêu trong Kịch bản kinh tế hoặc bảng so sánh bên dưới.',
+      `<details class="compact-details" id="objective-comparison"><summary>${icon('chart')} So sánh hai chế độ ILP <span class="chevron">${icon('down')}</span></summary>
+       <div id="objective-results" class="card-body">Mở để tính hai kế hoạch cùng điều kiện.</div></details>`,
+      button('Đổi mục tiêu','sliders','data-open-scenario'), 'section-gap') + `<div class="stats-grid">` +
     kpi('Được chọn giữ chân',number(t.selected),`${number(t.eligible)} khách đủ điều kiện`,'users') +
     kpi('Chi phí kế hoạch',money(t.cost),'Tổng chi phí kỳ vọng','wallet') +
     kpi('Giá trị ròng kỳ vọng',money(t.net),`Lợi ích gộp ${money(t.benefit)}`,'trend','',true) +
-    kpi('ROI kỳ vọng',percent(t.roi),'Giá trị ròng / Chi phí','chart') + `</div><div class="budget-hero">` +
+    kpi('Giữ thêm kỳ vọng',number(t.expected_retained,2) + ' khách',`Σ(p trước − p sau) · ROI ${percent(t.roi)}`,'chart') + `</div><div class="budget-hero">` +
     card('Ngân sách đang áp dụng','Chi phí kỳ vọng của các gói được chọn.', `<div class="card-body">
       <div class="budget-amount">${money(t.cost)} <small>/ ${money(s.budget)}</small></div>
       <div class="budget-meter" role="meter" aria-label="Ngân sách đã phân bổ" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${s.budget ? Math.min(100,t.cost/s.budget*100).toFixed(1) : 0}">
@@ -125,8 +127,8 @@ async function budget(token) {
       <dl><div class="detail-row"><dt>Ngân sách còn lại</dt><dd>${money(Math.max(0,s.budget-t.cost),2)}</dd></div>
         <div class="detail-row"><dt>Tỷ lệ sử dụng</dt><dd>${percent(s.budget ? t.cost/s.budget : 0)}</dd></div></dl>
       ${button('Điều chỉnh kịch bản','sliders','data-open-scenario')}</div>`) +
-    card('Phương án theo gói','ILP (HiGHS) · Tối đa hóa tổng giá trị ròng kỳ vọng. Mỗi khách tối đa một gói; A0 là chưa chọn gói trả phí.',packageTable(o.budget_breakdown,t.eligible),
-      '<span class="tag tag-teal">Đã chứng nhận tối ưu</span>') + `</div>` +
+    card('Phương án theo gói',`ILP (HiGHS) · ${objectiveLabel(s.objective)}. Mỗi khách tối đa một gói; A0 là chưa chọn gói trả phí.`,packageTable(o.budget_breakdown,t.eligible),
+      `<span class="tag tag-teal">${optimizationLabel(o.optimization)}</span>`) + `</div>` +
     `<details class="card compact-details section-gap" id="budget-preview"><summary>${icon('users')} Xem nhanh khách được chọn giữ chân
       <span class="tag tag-teal">${number(t.selected)} khách</span><span class="chevron">${icon('down')}</span></summary>
       <div class="card-body"><p class="form-hint mb-0">${t.selected ? `Hiển thị ${Math.min(10,t.selected)} khách đầu tiên của kế hoạch. Tìm kiếm, lọc và xem toàn bộ danh sách tại trang Khách hàng.` : 'Chưa có khách được chọn trong kế hoạch hiện tại.'}</p></div>
@@ -139,6 +141,30 @@ async function budget(token) {
         Bảng dưới tính lại phương án ở từng mức biên lợi nhuận, giữ nguyên ngân sách ${money(s.budget)}, kỳ hạn ${s.horizon_months} tháng và tham số gói.
         Đây là các kịch bản tham khảo, chưa thay đổi kế hoạch đang áp dụng.</p><div id="sensitivity-results"></div>
     </div></details>` + formulas();
+}
+
+async function compareObjectives() {
+  const target = $('#objective-results');
+  if (!target || target.dataset.loaded) return;
+  target.dataset.loaded = 'true';
+  target.innerHTML = '<p role="status">Đang giải hai kế hoạch ILP…</p>';
+  try {
+    const data = await api('/objectives/compare');
+    if (!target.isConnected) return;
+    if (data.version !== state.overview.version) throw new Error('Kịch bản đã đổi. Tải lại trang để so sánh cùng phiên bản.');
+    target.innerHTML = `<p class="form-hint">“Được chăm sóc” là số người nhận gói. “Giữ thêm kỳ vọng” = tổng mức giảm xác suất rời bỏ, có thể là số thập phân; chưa phải kết quả thực tế.
+      Chế độ giữ khách cho phép một số gói âm riêng lẻ nhưng tổng giá trị ròng kế hoạch không âm. Xem so sánh chưa thay đổi kế hoạch. Chế độ giữ khách chấp nhận MIP gap tối đa 0,1% để giới hạn thời gian giải; sai số thực tế ghi trong bảng.</p>
+      <div class="table-responsive"><table class="table"><caption class="visually-hidden">Hai mục tiêu ILP cùng ngân sách và giả định</caption>
+      <thead><tr><th>Chỉ số</th>${data.items.map(item=>`<th>${objectiveLabel(item.objective)} ${item.objective===data.active?'<span class="tag tag-teal">Đang áp dụng</span>':''}</th>`).join('')}</tr></thead>
+      <tbody>${[['Chi phí kỳ vọng','cost',money],['Giá trị ròng kỳ vọng','net',money],['ROI kỳ vọng','roi',percent],['Khách được chăm sóc','selected',number],['Khách giữ thêm kỳ vọng','expected_retained',v=>number(v,3)]].map(([label,key,format])=>
+        `<tr><th scope="row">${label}</th>${data.items.map(item=>`<td>${format(item[key])}</td>`).join('')}</tr>`).join('')}
+      <tr><th scope="row">Chứng nhận bộ giải</th>${data.items.map(item=>`<td>${optimizationLabel(item.optimization)}</td>`).join('')}</tr>
+      ${['A1','A2','A3'].map(code=>`<tr><th scope="row">Khách gói ${code}</th>${data.items.map(item=>`<td>${number(item.breakdown.find(row=>row.code===code).count)}</td>`).join('')}</tr>`).join('')}
+      <tr><th scope="row">Chọn kế hoạch</th>${data.items.map(item=>`<td>${item.objective===data.active?'<span class="tag tag-teal">Đang dùng</span>':button('Áp dụng chế độ này','check',`data-apply-objective="${item.objective}"`)}</td>`).join('')}</tr>
+      </tbody></table></div>`;
+  } catch(error) {
+    if (target.isConnected) { target.dataset.loaded = ''; target.innerHTML = `<p role="alert">${esc(error.message)}</p><p class="form-hint">Đóng rồi mở lại mục này để thử lại. Kế hoạch đang dùng chưa thay đổi.</p>`; }
+  }
 }
 
 async function sensitivity() {
@@ -207,7 +233,7 @@ async function dataPage(token) {
     `<div class="card-body"><dl><div class="detail-row"><dt>Biên lợi nhuận</dt><dd>${percent(o.scenario.margin)}</dd></div>
       <div class="detail-row"><dt>Kỳ hạn</dt><dd>${o.scenario.horizon_months} tháng</dd></div>
       <div class="detail-row"><dt>Ngân sách</dt><dd>${money(o.scenario.budget)}</dd></div>
-      <div class="detail-row"><dt>Phiên bản giao diện</dt><dd>demo-06_03 · Ocean Depths (ILP)</dd></div></dl>
+      <div class="detail-row"><dt>Phiên bản giao diện</dt><dd>demo-06_04 · Ocean Depths (ILP)</dd></div></dl>
       ${button('Sửa kịch bản','sliders','data-open-scenario')}
       <p class="form-hint mt-3">Tỷ lệ chấp nhận và hiệu quả gói là giả định mô phỏng. Các chiến dịch đã lưu giữ nguyên kết quả của lần lưu đó.</p></div>`) + `</div>` +
     card('Lịch sử chạy dự báo','Lưu kết quả dự báo theo từng lần xử lý dữ liệu.',

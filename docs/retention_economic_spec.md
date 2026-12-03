@@ -161,3 +161,9 @@ Tối ưu trong mô hình tuyến tính với giả định đã nhập và sai 
 ### 8.4. Kiểm chứng
 
 Dùng `solve_optimal_budget_brute_force` trên mẫu nhỏ và `compare_ilp_vs_optimal` để đối chiếu độc lập. Bộ vét cạn chỉ phục vụ kiểm thử, không phải fallback. Báo cáo thực nghiệm 7.043 hồ sơ ở `docs/ket-qua-doi-chieu-ilp.json` và hướng dẫn `docs/nang-cap-ilp-demo-06_02.md`.
+
+## 9. Hai mục tiêu trên demo-06_04
+
+Bản mới thêm `objective=profit|retention`. Profit giữ mục tiêu tổng ΔEV. Retention cực đại tổng q=p×u×e, cho phép ΔEV âm riêng khách nhưng ràng buộc tổng ΔEV≥0. Chỉ loại gói không có q dương ở chế độ retention, không loại mọi gói âm. Giới hạn ngân sách và tối đa một gói vẫn giữ.
+
+Profit có MIP gap=0; retention cho gap tương đối tối đa 0,1%, hiển thị gap thực tế và trạng thái `within_gap` khi chưa bằng 0. Đây không phải cam kết nghiệm chính xác tuyệt đối. Nếu không chứng nhận được trong giới hạn 30 giây thì không áp dụng. Xem `docs/hai-muc-tieu-ilp-demo-06_04.md`.

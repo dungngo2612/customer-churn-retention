@@ -10,7 +10,7 @@ import threading
 from dataclasses import asdict, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
@@ -45,6 +45,7 @@ class Scenario(BaseModel):
     margin: float = Field(default=.5, gt=0, le=1)
     horizon_months: int = Field(default=12, ge=1, le=120, strict=True)
     budget: float = Field(default=15000, ge=0, le=1e9)
+    objective: Literal["profit", "retention"] = "profit"
     actions: list[ActionInput] = Field(default_factory=lambda: [
         ActionInput(**{k: getattr(a, k) for k in ("code", "contact_cost", "offer_cost", "acceptance_rate", "efficacy")})
         for a in default_actions() if not a.is_no_action
@@ -86,6 +87,7 @@ def totals(frame: pd.DataFrame) -> dict:
         "eligible": len(frame), "selected": len(active), "cost": cost,
         "benefit": benefit, "net": net, "roi": net / cost if cost > 0 else None,
         "high_risk": int((frame["churn_prob"] > .7).sum()),
+        "expected_retained": float((frame["churn_prob"] - frame["churn_prob_after"]).sum()),
     }
 
 
@@ -107,6 +109,7 @@ class Workbench:
         self._cache_key = None
         self._rec = self._alloc = None
         self._approvals = {}
+        self._comparison = None
         if customers is None and self.state_file.is_file():
             saved = json.loads(self.state_file.read_text(encoding="utf-8"))
             self.scenario = Scenario.model_validate(saved.get("scenario", {}))
@@ -217,10 +220,12 @@ class Workbench:
                 self._alloc = select_actions_under_budget(
                     self.customers, self.predictions, self.scenario.budget, actions,
                     self.scenario.margin, self.scenario.horizon_months,
+                    objective=self.scenario.objective,
                 )
                 digest = hashlib.sha256(self.customers.to_csv(index=False).encode()).hexdigest()
                 self.version = hashlib.sha256((key + digest + self.model_version).encode()).hexdigest()[:20]
                 self._cache_key = key
+                self._comparison = None
             return self._rec, self._alloc
 
     def update_scenario(self, scenario: Scenario):
@@ -310,6 +315,12 @@ class Workbench:
             from churn_retention.ml.explainability.shap_explainer import explain_single_customer_shap
             shap = explain_single_customer_shap(self.predictor, row)
         advisory = build_service_advisory(row.to_dict(), option.to_dict(), shap)
+        if self.scenario.objective == "retention" and option["net_value"] < 0:
+            advisory = replace(advisory, recommendation_summary=(
+                f"Gói {option['action_code']} thuộc kế hoạch ưu tiên giữ khách; "
+                f"giá trị ròng riêng khách là {option['net_value']:.2f} USD. "
+                "Tổng giá trị ròng kế hoạch không âm. Nhân viên xem xét trước khi duyệt."
+            ))
         if option["action_code"] == "A0" and individual_option["action_code"] != "A0":
             advisory = replace(advisory, recommendation_summary=(
                 "Khách hàng chưa được phân bổ gói trả phí trong kế hoạch hiện tại. "
@@ -319,6 +330,7 @@ class Workbench:
                       "individual_recommendation": individual_option.to_dict(),
                       "budget_recommendation": option.to_dict(),
                       "plan": {"scope": "budgeted", "budget": self.scenario.budget,
+                               "objective": self.scenario.objective,
                                "label": "Kế hoạch hiện tại"},
                       "options": records(options), "shap": records(shap) if shap is not None else [],
                       "advisory": asdict(advisory), "feature_labels": FEATURE_LABELS_VI,
@@ -374,14 +386,16 @@ class Workbench:
                 for margin in margins:
                     allocation = select_actions_under_budget(
                         self.customers, self.predictions, self.scenario.budget,
-                        self.scenario.configured_actions(), margin, self.scenario.horizon_months)
+                        self.scenario.configured_actions(), margin, self.scenario.horizon_months,
+                        objective=self.scenario.objective)
                     summary = totals(allocation)
                     rows.append({"margin": margin, "n_customers": summary["eligible"],
+                                 "expected_retained": summary["expected_retained"],
                                  "n_intervened": summary["selected"], "total_cost": summary["cost"],
                                  "total_benefit": summary["benefit"], "total_net_value": summary["net"],
                                  **{f"n_{code}": int((allocation["action_code"] == code).sum())
                                     for code in ("A1", "A2", "A3")}})
-            return clean({"scope": scope, "budget": self.scenario.budget,
+            return clean({"scope": scope, "budget": self.scenario.budget, "objective": self.scenario.objective,
                           "horizon_months": self.scenario.horizon_months,
                           "current_margin": self.scenario.margin, "version": self.version, "items": rows})
 
@@ -408,6 +422,7 @@ class Workbench:
                 name=name.strip(), dataset_id=self.dataset_name, model_version=self.model_version,
                 scoring_run_id=f"scoring-run-{self.model_version}", budget=self.scenario.budget,
                 assumptions={"optimization": alloc.attrs["optimization"],
+                             "objective": self.scenario.objective,
                              "margin": self.scenario.margin, "horizon_months": self.scenario.horizon_months,
                              "actions": [a.code for a in self.scenario.configured_actions()],
                              "action_parameters": self.scenario.model_dump()["actions"],
@@ -415,7 +430,7 @@ class Workbench:
                                                        if approval["version"] == self.version],
                              "ui_request_id": request_id, "ui_version": version},
                 results={"summary": {"total_cost": summary["cost"], "total_benefit": summary["benefit"],
-                                     "total_net_value": summary["net"], "n_intervened": summary["selected"], "n_total": len(alloc)},
+                                     "total_net_value": summary["net"], "n_intervened": summary["selected"], "expected_retained": summary["expected_retained"], "n_total": len(alloc)},
                          "allocations": clean(alloc.to_dict("records"))},
                 status=CampaignStatus.SIMULATED, repository=self.repo(),
             )
@@ -426,6 +441,7 @@ class Workbench:
         return clean({"id": campaign.campaign_id, "name": campaign.name, "status": campaign.status.value,
                       "budget": campaign.budget, "created_at": campaign.created_at,
                       "dataset": campaign.dataset_id, "model_version": campaign.model_version,
+                      "objective": campaign.assumptions.get("objective", "profit"),
                       "summary": campaign.results.get("summary", {})})
 
     def campaign_page(self, campaign_id, page=1, page_size=10):
@@ -439,8 +455,29 @@ class Workbench:
 
     def export_customers(self, **filters):
         frame = self.filtered_customers(**filters).copy()
+        frame["optimization_objective"] = self.scenario.objective if filters.get("scope", "budgeted") == "budgeted" else "profit"
+        frame["expected_retained"] = frame["churn_prob"] - frame["churn_prob_after"]
         lookup = self.customers.set_index("customerID")
         frame["kenh_cham_soc"] = [service_channel_for_customer(r.action_code, r.churn_prob) for r in frame.itertuples()]
         frame["dich_vu_mo_rong_goi_y"] = [summarize_extended_services(lookup.loc[c].to_dict()) for c in frame["customerID"]]
         columns = ["rank", "customerID", "action_code", "action_name", "churn_prob", "proxy_value", "cost", "benefit", "net_value", "breakeven_prob", "churn_prob_after", "kenh_cham_soc", "dich_vu_mo_rong_goi_y"]
-        return frame[columns].to_csv(index=False)
+        return frame[columns + ["optimization_objective", "expected_retained"]].to_csv(index=False)
+
+    def compare_objectives(self):
+        """Read-only, same inputs; comparing never approves or persists either plan."""
+        with self.lock:
+            _, current = self.calculate()
+            if self._comparison is None:
+                other_mode = "retention" if self.scenario.objective == "profit" else "profit"
+                other = select_actions_under_budget(
+                    self.customers, self.predictions, self.scenario.budget,
+                    self.scenario.configured_actions(), self.scenario.margin,
+                    self.scenario.horizon_months, objective=other_mode)
+                frames = {self.scenario.objective: current, other_mode: other}
+                self._comparison = clean({"version": self.version, "active": self.scenario.objective,
+                    "budget": self.scenario.budget, "items": [
+                        {"objective": mode, **totals(frames[mode]),
+                         "optimization": frames[mode].attrs["optimization"],
+                         "breakdown": self.breakdown(frames[mode])}
+                        for mode in ("profit", "retention")]})
+            return self._comparison

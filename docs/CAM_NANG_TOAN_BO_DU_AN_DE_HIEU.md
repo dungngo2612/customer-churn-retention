@@ -1,11 +1,13 @@
 # Cẩm nang toàn bộ dự án dự báo rời bỏ và giữ chân khách hàng
 
 **Dự án:** `customer-churn-retention`  
-**Đối chiếu mã nguồn:** nhánh `demo-06_02`, phiên bản ILP
+**Đối chiếu mã nguồn:** nền `demo-06_02`; bổ sung hai mục tiêu trên `demo-06_04`
 **Ngày biên soạn:** 03/12/2026  
 **Cách đọc:** đọc phần 1–3 để hiểu bài toán, phần 4–7 để hiểu AI, phần 8–13 để hiểu quyết định kinh tế, phần 14 trở đi để vận hành và thuyết trình.
 
 Tài liệu này diễn giải theo mã nguồn và dữ liệu đang có trên máy. Các con số mô hình lấy từ metadata của bundle, không phải kết quả huấn luyện lại trong lần viết tài liệu. Những ví dụ mang tên “minh họa” là số tự đặt để giải thích công thức. Trạng thái giao diện và dữ liệu có thể thay đổi sau ngày trên.
+
+> **Cập nhật demo-06_04:** mô tả tối đa ΔEV bên dưới là chế độ **profit**. Bản thử còn chế độ **retention** tối đa Σ(p×u×e), cho phép âm riêng khách nhưng tổng ΔEV không âm; gap chứng nhận tối đa 0,1% được hiển thị rõ. Đọc hướng dẫn đầy đủ ở `docs/hai-muc-tieu-ilp-demo-06_04.md` trước khi trình bày bản hai chế độ.
 
 ## Mục lục
 
