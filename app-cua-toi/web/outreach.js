@@ -80,18 +80,20 @@ function mountOutreach(root, id, detail) {
   const channel=get('#channel'), outcome=get('#outcome'), when=get('#callback-time'), result=get('#contact-result');
   let mode, revision=0, requestId;
   const send=get('#direct-send'), config=get('#mail-config'), hint=get('#draft-hint');
-  let recipients=[], sending=false, lastSubmission='', provider='Resend';
+  let recipients=[], sending=false, lastSubmission='', provider='Resend', custom=false;
   const picker=get('#recipient-picker');
   picker.onchange=()=>{mail.value=picker.value;clearPreview();updateSend();};
   const signature=()=>JSON.stringify([mail.value,title.value.trim(),draft.value.trim()]);
   function updateSend() {
     send.hidden=mode!=='email';
     config.hidden=send.hidden || recipients.length>0;
-    send.disabled=sending || !recipients.includes(mail.value) || lastSubmission===signature();
+    const allowed=custom ? mail.validity.valid && mail.value.includes('.') : recipients.includes(mail.value);
+    send.disabled=sending || !allowed || lastSubmission===signature();
     send.textContent=sending?'Đang gửi…':lastSubmission===signature()?'Đã gửi yêu cầu':'Gửi email thử';
     if (send.hidden) return;
     hint.textContent=!recipients.length?'Chưa thiết lập gửi trực tiếp. Bạn vẫn có thể mở Gmail.':
-      !recipients.includes(mail.value)?'Chọn địa chỉ đã cấu hình để gửi trực tiếp.':
+      !allowed?(custom?'Nhập một địa chỉ email hợp lệ.':'Chọn địa chỉ đã cấu hình để gửi trực tiếp.'):
+      custom?'Nhập hoặc chọn một email. Kiểm tra người nhận trước khi xác nhận gửi qua Gmail.':
       'Gửi qua '+provider+' đến một người nhận. Thư có tiền tố [Demo] và chống gửi trùng trong 24 giờ.';
   }
   async function configure() {
@@ -99,8 +101,9 @@ function mountOutreach(root, id, detail) {
       const box=await api('/demo-email');
       recipients=box.recipients || (box.recipient?[box.recipient]:[]);
       provider=box.provider || 'Resend';
-      if (!mail.value || (recipients.length && !recipients.includes(mail.value))) mail.value=box.recipient;
-      picker.hidden=recipients.length<2;
+      custom=box.custom===true && provider==='Gmail';
+      if (!mail.value && !custom) mail.value=box.recipient;
+      picker.hidden=custom || recipients.length<2;
       picker.replaceChildren(...recipients.map(address=>new Option(address,address)));
       picker.value=mail.value;
       mail.hidden=!picker.hidden;

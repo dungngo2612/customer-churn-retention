@@ -55,6 +55,16 @@ def test_gmail_only_sends_to_selected_address(bench, client, monkeypatch):
     sent = smtp.return_value.__enter__.return_value.send_message
     sent.assert_called_once()
     assert str(sent.call_args.args[0]['To']) == 'second@example.invalid'
+    local = TestClient(client.app, base_url="http://localhost:8508", client=("127.0.0.1", 45678))
+    assert local.get('/api/demo-email').json()['custom']
+    headers = {'Origin': 'http://localhost:8508'}
+    body['recipient'] = 'another@example.invalid'
+    assert local.post(url, json=body).status_code == 403
+    assert local.post(url, json=body, headers={**headers, 'X-Forwarded-For':'192.0.2.5'}).status_code == 403
+    assert local.post(url, json=dict(body, recipient='a@b.com,c@d.com'), headers=headers).is_error
+    assert local.post(url, json=body, headers=headers).status_code == 200
+    assert sent.call_count == 2
+    assert str(sent.call_args.args[0]['To']) == body['recipient']
 
 
 def test_direct_mail(bench, client, monkeypatch):

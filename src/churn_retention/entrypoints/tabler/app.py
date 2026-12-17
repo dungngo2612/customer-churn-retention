@@ -112,16 +112,27 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
     def customer_detail(customer_id: str):
         return service.customer_detail(customer_id)
 
+    def local_mail_client(request: Request):
+        return (request.client is not None
+                and request.client.host in ("127.0.0.1", "::1")
+                and request.url.hostname in ("127.0.0.1", "localhost")
+                and not any(h in request.headers for h in (
+                    "forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip")))
+
     @app.get("/api/demo-email")
-    def demo_mailbox():
+    def demo_mailbox(request: Request):
         _, addresses, sender = settings(service.root)
         if sender:
-            return {"recipient": addresses[0], "recipients": addresses, "provider": "Gmail"}
+            return {"recipient": addresses[0], "recipients": addresses, "provider": "Gmail",
+                    "custom": local_mail_client(request)}
         return {"recipient": next(iter(addresses), "")}
 
     @app.post("/api/customers/{customer_id}/demo-email")
-    def demo_delivery(customer_id: str, body: DemoEmail):
-        return send_demo(service, customer_id, body)
+    def demo_delivery(customer_id: str, body: DemoEmail, request: Request):
+        local = (local_mail_client(request)
+                 and request.headers.get("origin") == str(request.base_url).rstrip("/")
+                 and request.headers.get("content-type", "").split(";")[0] == "application/json")
+        return send_demo(service, customer_id, body, local=local)
 
     @app.get("/api/customers/{customer_id}/contacts")
     def contact_history(customer_id: str, version: str):

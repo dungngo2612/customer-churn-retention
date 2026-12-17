@@ -1,4 +1,4 @@
-"""Local demo mail with a server-side recipient allowlist."""
+"""Demo mail with manual Gmail recipient entry on loopback only."""
 import smtplib
 import ssl
 import time
@@ -23,7 +23,7 @@ class DemoEmail(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     version: str
     action_code: str
-    recipient: str
+    recipient: str = Field(max_length=254, pattern=r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
     subject: str = Field(min_length=1, max_length=150, pattern=r"^[^\r\n\x00]+$")
     text: str = Field(min_length=1, max_length=1600)
 
@@ -100,9 +100,9 @@ def deliver(key, payload, token):
         conn.close()
 
 
-def send_demo(service, customer_id, mail):
+def send_demo(service, customer_id, mail, *, local=False):
     key, addresses, sender = settings(service.root)
-    if not key or mail.recipient not in addresses:
+    if not key or (mail.recipient not in addresses and not (sender and local)):
         raise HTTPException(403, "Chỉ gửi thử đến email đã cấu hình trên máy.")
     payload = {"from": sender or "Nhom 10 <onboarding@resend.dev>", "to": [mail.recipient],
                "subject": "[Demo] " + mail.subject, "text": mail.text}
