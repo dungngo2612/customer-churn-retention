@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from churn_retention.modules.campaigns import use_cases as campaigns
 from .service import ROOT, Scenario, Workbench, clean
 from .outreach import ContactEvent, journal
+from .demo_email import DemoEmail, send_demo, settings
 
 
 class SaveRequest(BaseModel):
@@ -110,6 +111,14 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
     @app.get("/api/customers/{customer_id}")
     def customer_detail(customer_id: str):
         return service.customer_detail(customer_id)
+
+    @app.get("/api/demo-email")
+    def demo_mailbox():
+        return {"recipient": settings(service.root)[1]}
+
+    @app.post("/api/customers/{customer_id}/demo-email")
+    def demo_delivery(customer_id: str, body: DemoEmail):
+        return send_demo(service, customer_id, body)
 
     @app.get("/api/customers/{customer_id}/contacts")
     def contact_history(customer_id: str, version: str):

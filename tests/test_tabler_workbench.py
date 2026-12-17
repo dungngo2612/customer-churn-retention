@@ -33,6 +33,36 @@ def client(bench):
     return TestClient(create_app(bench))
 
 
+def test_direct_mail(bench, client, monkeypatch):
+    from churn_retention.entrypoints.tabler import demo_email
+    monkeypatch.setenv("RESEND_API_KEY", "")
+    monkeypatch.setenv("DEMO_EMAIL_TO", "")
+    url = '/api/customers/C%5B00%5D/demo-email'
+    address = 'demo@example.invalid'
+    body = dict(version=bench.overview()['version'], action_code='A3', recipient=address,
+                subject='Tư vấn', text='Chào bạn')
+    calls = []
+    receipt = uuid.uuid4()
+
+    def mock_delivery(key, payload, token):
+        calls.append((payload, token))
+        return receipt
+
+    monkeypatch.setattr(demo_email, 'deliver', mock_delivery)
+    assert client.post(url, json=body).status_code == 403
+    (bench.root / '.env').write_text(f'RESEND_API_KEY=re_test\nDEMO_EMAIL_TO={address}\n')
+    assert client.get('/api/demo-email').json() == {'recipient': address}
+    for fields in [dict(recipient='other@example.invalid'), dict(action_code='A1'),
+                   dict(version='old'), dict(subject='a\nb'), dict(text='  ')]:
+        assert client.post(url, json={**body, **fields}).is_error
+    assert not calls
+    for _ in range(2):
+        rows = client.post(url, json=body).json()
+        assert len(rows) == 1 and rows[0]['status'] == 'waiting'
+    assert calls[0] == calls[1]
+    assert calls[0][0]['to'] == [address]
+
+
 def test_contact_journal(bench, client):
     version = bench.overview()['version']
     url = '/api/customers/C%5B00%5D/contacts'
