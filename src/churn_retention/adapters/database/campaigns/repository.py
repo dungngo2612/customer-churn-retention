@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import json
-import sqlite3
-from collections.abc import Generator
 from contextlib import contextmanager
+import json
 from pathlib import Path
-from typing import Protocol
+import sqlite3
+from typing import Generator, List, Optional, Protocol
 
-from churn_retention.adapters.database.local_sqlite import connect_local
-from churn_retention.contracts.application_security import reject_credentials
 from churn_retention.modules.campaigns.models import Campaign, CampaignStatus
 
 
@@ -21,11 +18,11 @@ class CampaignRepository(Protocol):
         """Lưu hoặc cập nhật một bản ghi chiến dịch."""
         ...
 
-    def get(self, campaign_id: str) -> Campaign | None:
+    def get(self, campaign_id: str) -> Optional[Campaign]:
         """Truy xuất chiến dịch theo ID."""
         ...
 
-    def list_all(self) -> list[Campaign]:
+    def list_all(self) -> List[Campaign]:
         """Liệt kê toàn bộ danh sách chiến dịch, sắp xếp mới nhất lên trước."""
         ...
 
@@ -37,7 +34,7 @@ class CampaignRepository(Protocol):
 class SqliteCampaignRepository:
     """Hiện thực CampaignRepository bằng SQLite, lưu trữ bền vững qua các lần khởi động lại."""
 
-    def __init__(self, db_path: str | Path | None = None) -> None:
+    def __init__(self, db_path: Optional[str | Path] = None) -> None:
         if db_path is None:
             repo_root = Path(__file__).resolve().parents[5]
             data_dir = repo_root / "data"
@@ -56,7 +53,7 @@ class SqliteCampaignRepository:
     @contextmanager
     def _get_connection(self) -> Generator[sqlite3.Connection, None, None]:
         """Context manager mở và đóng kết nối an toàn, tương thích tuyệt đối với Windows locking."""
-        conn = connect_local(self._db_path)
+        conn = sqlite3.connect(str(self._db_path))
         conn.row_factory = sqlite3.Row
         try:
             yield conn
@@ -93,46 +90,10 @@ class SqliteCampaignRepository:
 
     def save(self, campaign: Campaign) -> None:
         """Lưu hoặc cập nhật một bản ghi chiến dịch vào SQLite."""
-        reject_credentials(campaign.to_dict())
-        assumptions_json = json.dumps(
-            campaign.assumptions, ensure_ascii=False, sort_keys=True, allow_nan=False
-        )
-        results_json = json.dumps(
-            campaign.results, ensure_ascii=False, sort_keys=True, allow_nan=False
-        )
+        assumptions_json = json.dumps(campaign.assumptions, ensure_ascii=False)
+        results_json = json.dumps(campaign.results, ensure_ascii=False)
 
         with self._get_connection() as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            existing = conn.execute(
-                "SELECT * FROM campaigns WHERE campaign_id=?", (campaign.campaign_id,)
-            ).fetchone()
-            if existing is not None:
-                snapshot = (
-                    campaign.name,
-                    campaign.dataset_id,
-                    campaign.model_version,
-                    campaign.scoring_run_id,
-                    float(campaign.budget),
-                    assumptions_json,
-                    results_json,
-                    campaign.created_at,
-                )
-                previous = (
-                    existing["name"],
-                    existing["dataset_id"],
-                    existing["model_version"],
-                    existing["scoring_run_id"],
-                    existing["budget"],
-                    existing["assumptions"],
-                    existing["results"],
-                    existing["created_at"],
-                )
-                if snapshot != previous:
-                    raise ValueError("Campaign snapshot is immutable; create a new campaign.")
-            if existing is not None:
-                order = {"DRAFT": 0, "SIMULATED": 1, "EXPORTED": 2}
-                if order[campaign.status.value] <= order[existing["status"]]:
-                    return
             conn.execute(
                 """
                 INSERT INTO campaigns (
@@ -140,7 +101,14 @@ class SqliteCampaignRepository:
                     budget, assumptions, status, results, created_at, updated_at
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(campaign_id) DO UPDATE SET
+                    name = excluded.name,
+                    dataset_id = excluded.dataset_id,
+                    model_version = excluded.model_version,
+                    scoring_run_id = excluded.scoring_run_id,
+                    budget = excluded.budget,
+                    assumptions = excluded.assumptions,
                     status = excluded.status,
+                    results = excluded.results,
                     updated_at = excluded.updated_at;
                 """,
                 (
@@ -159,7 +127,7 @@ class SqliteCampaignRepository:
             )
             conn.commit()
 
-    def get(self, campaign_id: str) -> Campaign | None:
+    def get(self, campaign_id: str) -> Optional[Campaign]:
         """Truy xuất chiến dịch theo ID."""
         with self._get_connection() as conn:
             cur = conn.execute(
@@ -171,10 +139,12 @@ class SqliteCampaignRepository:
                 return None
             return self._row_to_campaign(row)
 
-    def list_all(self) -> list[Campaign]:
+    def list_all(self) -> List[Campaign]:
         """Liệt kê toàn bộ chiến dịch đã lưu, xếp theo created_at giảm dần."""
         with self._get_connection() as conn:
-            cur = conn.execute("SELECT * FROM campaigns ORDER BY created_at DESC")
+            cur = conn.execute(
+                "SELECT * FROM campaigns ORDER BY created_at DESC"
+            )
             return [self._row_to_campaign(row) for row in cur.fetchall()]
 
     def delete(self, campaign_id: str) -> bool:
@@ -189,7 +159,6 @@ class SqliteCampaignRepository:
 
     def _row_to_campaign(self, row: sqlite3.Row) -> Campaign:
         """Chuyển đổi một dòng dữ liệu SQLite thành thực thể Campaign."""
-        reject_credentials(dict(row))
         assumptions = json.loads(row["assumptions"]) if row["assumptions"] else {}
         results = json.loads(row["results"]) if row["results"] else {}
 

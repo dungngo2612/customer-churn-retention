@@ -2,15 +2,12 @@
 
 from __future__ import annotations
 
-import json
-import sqlite3
-from collections.abc import Generator
 from contextlib import contextmanager
+import json
 from pathlib import Path
-from typing import Protocol
+import sqlite3
+from typing import Generator, List, Optional, Protocol
 
-from churn_retention.adapters.database.local_sqlite import connect_local
-from churn_retention.contracts.application_security import reject_credentials
 from churn_retention.contracts.jobs.models import JobStatus, JobType, TaskJob
 
 
@@ -21,15 +18,15 @@ class TaskQueue(Protocol):
         """Đưa tác vụ vào hàng đợi. Nếu idempotency_key đã tồn tại, trả về job cũ (Idempotent)."""
         ...
 
-    def get_job(self, job_id: str) -> TaskJob | None:
+    def get_job(self, job_id: str) -> Optional[TaskJob]:
         """Lấy thông tin tác vụ theo ID."""
         ...
 
-    def get_by_idempotency_key(self, idempotency_key: str) -> TaskJob | None:
+    def get_by_idempotency_key(self, idempotency_key: str) -> Optional[TaskJob]:
         """Lấy thông tin tác vụ theo khóa chống trùng."""
         ...
 
-    def fetch_next_pending(self) -> TaskJob | None:
+    def fetch_next_pending(self) -> Optional[TaskJob]:
         """Lấy tác vụ tiếp theo sẵn sàng xử lý (PENDING hoặc RETRYING)."""
         ...
 
@@ -37,11 +34,7 @@ class TaskQueue(Protocol):
         """Cập nhật trạng thái và kết quả của tác vụ."""
         ...
 
-    def claim_next(self, job_id: str | None = None) -> TaskJob | None: ...
-
-    def complete_claim(self, job: TaskJob, token: str) -> bool: ...
-
-    def list_jobs(self, limit: int = 50) -> list[TaskJob]:
+    def list_jobs(self, limit: int = 50) -> List[TaskJob]:
         """Liệt kê danh sách các tác vụ gần đây."""
         ...
 
@@ -49,7 +42,7 @@ class TaskQueue(Protocol):
 class SqliteTaskQueue:
     """Hiện thực TaskQueue sử dụng SQLite với ràng buộc UNIQUE cho idempotency_key."""
 
-    def __init__(self, db_path: str | Path | None = None) -> None:
+    def __init__(self, db_path: Optional[str | Path] = None) -> None:
         if db_path is None:
             repo_root = Path(__file__).resolve().parents[4]
             data_dir = repo_root / "data"
@@ -67,7 +60,7 @@ class SqliteTaskQueue:
 
     @contextmanager
     def _get_connection(self) -> Generator[sqlite3.Connection, None, None]:
-        conn = connect_local(self._db_path)
+        conn = sqlite3.connect(str(self._db_path))
         conn.row_factory = sqlite3.Row
         try:
             yield conn
@@ -103,19 +96,13 @@ class SqliteTaskQueue:
             conn.commit()
 
     def enqueue(self, job: TaskJob) -> TaskJob:
-        """Đưa tác vụ vào hàng đợi. Nếu trùng idempotency_key, trả về bản ghi hiện có mà
-        không tạo mới.
-        """
-        reject_credentials(job.to_dict())
+        """Đưa tác vụ vào hàng đợi. Nếu trùng idempotency_key, trả về bản ghi hiện có mà không tạo mới."""
         existing = self.get_by_idempotency_key(job.idempotency_key)
         if existing is not None:
-            self._same_request(existing, job)
             return existing
 
-        payload_json = json.dumps(job.payload, ensure_ascii=False, allow_nan=False)
-        result_json = (
-            json.dumps(job.result, ensure_ascii=False, allow_nan=False) if job.result else None
-        )
+        payload_json = json.dumps(job.payload, ensure_ascii=False)
+        result_json = json.dumps(job.result, ensure_ascii=False) if job.result else None
 
         with self._get_connection() as conn:
             try:
@@ -148,27 +135,16 @@ class SqliteTaskQueue:
                 # Trùng lặp do race condition giữa 2 luồng đồng thời
                 existing_after_race = self.get_by_idempotency_key(job.idempotency_key)
                 if existing_after_race is not None:
-                    self._same_request(existing_after_race, job)
                     return existing_after_race
                 raise
 
-    @staticmethod
-    def _same_request(existing: TaskJob, submitted: TaskJob) -> None:
-        if (
-            existing.job_type != submitted.job_type
-            or json.dumps(existing.payload, sort_keys=True, allow_nan=False)
-            != json.dumps(submitted.payload, sort_keys=True, allow_nan=False)
-            or existing.max_retries != submitted.max_retries
-        ):
-            raise ValueError("Idempotency key already belongs to a different request")
-
-    def get_job(self, job_id: str) -> TaskJob | None:
+    def get_job(self, job_id: str) -> Optional[TaskJob]:
         with self._get_connection() as conn:
             cur = conn.execute("SELECT * FROM task_jobs WHERE job_id = ?", (job_id,))
             row = cur.fetchone()
             return self._row_to_job(row) if row else None
 
-    def get_by_idempotency_key(self, idempotency_key: str) -> TaskJob | None:
+    def get_by_idempotency_key(self, idempotency_key: str) -> Optional[TaskJob]:
         with self._get_connection() as conn:
             cur = conn.execute(
                 "SELECT * FROM task_jobs WHERE idempotency_key = ?",
@@ -177,7 +153,7 @@ class SqliteTaskQueue:
             row = cur.fetchone()
             return self._row_to_job(row) if row else None
 
-    def fetch_next_pending(self) -> TaskJob | None:
+    def fetch_next_pending(self) -> Optional[TaskJob]:
         """Lấy và khóa tác vụ đầu tiên đang ở trạng thái PENDING hoặc RETRYING."""
         with self._get_connection() as conn:
             cur = conn.execute(
@@ -192,17 +168,7 @@ class SqliteTaskQueue:
             return self._row_to_job(row) if row else None
 
     def update_job(self, job: TaskJob) -> None:
-        reject_credentials(job.to_dict())
-        current = self.get_job(job.job_id)
-        if current is None or current.status in {
-            JobStatus.RUNNING,
-            JobStatus.SUCCESS,
-            JobStatus.FAILED,
-        }:
-            raise ValueError("Use fenced completion; running/terminal jobs cannot be overwritten")
-        result_json = (
-            json.dumps(job.result, ensure_ascii=False, allow_nan=False) if job.result else None
-        )
+        result_json = json.dumps(job.result, ensure_ascii=False) if job.result else None
         with self._get_connection() as conn:
             conn.execute(
                 """
@@ -213,7 +179,7 @@ class SqliteTaskQueue:
                     error_type = ?,
                     result = ?,
                     updated_at = ?
-                WHERE job_id = ? AND status IN ('PENDING','RETRYING')
+                WHERE job_id = ?
                 """,
                 (
                     job.status.value,
@@ -227,67 +193,7 @@ class SqliteTaskQueue:
             )
             conn.commit()
 
-    def claim_next(self, job_id: str | None = None) -> TaskJob | None:
-        """Select and claim in one transaction, optionally ONLY a submitted job."""
-        with self._get_connection() as conn, conn:
-            conn.execute("BEGIN IMMEDIATE")
-            row = conn.execute(
-                "SELECT * FROM task_jobs WHERE status IN ('PENDING','RETRYING') "
-                "AND (? IS NULL OR job_id=?) ORDER BY created_at,job_id LIMIT 1",
-                (job_id, job_id),
-            ).fetchone()
-            if row is None:
-                return None
-            claimed = self._row_to_job(row).with_status(JobStatus.RUNNING)
-            conn.execute(
-                "UPDATE task_jobs SET status='RUNNING',updated_at=? WHERE job_id=?",
-                (claimed.updated_at, claimed.job_id),
-            )
-            return claimed
-
-    def complete_claim(self, job: TaskJob, token: str) -> bool:
-        """Fenced completion: an obsolete worker cannot replace terminal state."""
-        reject_credentials(job.to_dict())
-        with self._get_connection() as conn, conn:
-            return (
-                conn.execute(
-                    (
-                        "UPDATE task_jobs SET status=?,retry_count=?,error_reason=?,e"
-                        "rror_type=?,result=?,updated_at=? WHERE job_id=? AND status="
-                        "'RUNNING' AND updated_at=?"
-                    ),
-                    (
-                        job.status.value,
-                        job.retry_count,
-                        job.error_reason,
-                        job.error_type,
-                        json.dumps(job.result, ensure_ascii=False, allow_nan=False)
-                        if job.result
-                        else None,
-                        job.updated_at,
-                        job.job_id,
-                        token,
-                    ),
-                ).rowcount
-                == 1
-            )
-
-    def fail_interrupted(self, job_id: str) -> bool:
-        """Explicit operator action; NEVER requeue potentially billed API calls."""
-        with self._get_connection() as conn, conn:
-            return (
-                conn.execute(
-                    (
-                        "UPDATE task_jobs SET status='FAILED',error_type='Interrupted"
-                        "',error_reason='Interrupted; no automatic API retry' WHERE j"
-                        "ob_id=? AND status='RUNNING'"
-                    ),
-                    (job_id,),
-                ).rowcount
-                == 1
-            )
-
-    def list_jobs(self, limit: int = 50) -> list[TaskJob]:
+    def list_jobs(self, limit: int = 50) -> List[TaskJob]:
         with self._get_connection() as conn:
             cur = conn.execute(
                 "SELECT * FROM task_jobs ORDER BY created_at DESC LIMIT ?",
@@ -295,18 +201,7 @@ class SqliteTaskQueue:
             )
             return [self._row_to_job(row) for row in cur.fetchall()]
 
-    def list_running_jobs(self) -> list[TaskJob]:
-        """Recovery must include older RUNNING jobs outside the recent-jobs panel."""
-        with self._get_connection() as conn:
-            return [
-                self._row_to_job(row)
-                for row in conn.execute(
-                    "SELECT * FROM task_jobs WHERE status='RUNNING' ORDER BY created_at,job_id"
-                )
-            ]
-
     def _row_to_job(self, row: sqlite3.Row) -> TaskJob:
-        reject_credentials(dict(row))
         payload = json.loads(row["payload"]) if row["payload"] else {}
         result = json.loads(row["result"]) if row["result"] else None
 

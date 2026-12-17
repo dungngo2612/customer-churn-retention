@@ -1,19 +1,7 @@
 """Retention policy and economic evaluation module for Telco Customer Churn."""
 
 from dataclasses import dataclass
-from math import isfinite
-from numbers import Real
-
-
-def _validate(value: float, *, lower: float, upper: float | None = None) -> None:
-    if (
-        isinstance(value, bool)
-        or not isinstance(value, Real)
-        or not isfinite(value)
-        or value < lower
-        or (upper is not None and value > upper)
-    ):
-        raise ValueError("Tham số kinh tế không hợp lệ; cần số hữu hạn trong phạm vi")
+from typing import Dict, List, Optional
 
 
 @dataclass(frozen=True)
@@ -28,13 +16,6 @@ class RetentionActionSpec:
     efficacy_given_accept: float
     description: str
 
-    def __post_init__(self) -> None:
-        _validate(self.contact_cost, lower=0)
-        _validate(self.offer_cost, lower=0)
-        _validate(self.acceptance_rate, lower=0, upper=1)
-        _validate(self.efficacy_given_accept, lower=0, upper=1)
-        _validate(self.contact_cost + self.acceptance_rate * self.offer_cost, lower=0)
-
     @property
     def expected_cost(self) -> float:
         """Chi phí kỳ vọng C_k = contact_cost + acceptance_rate * offer_cost."""
@@ -46,7 +27,7 @@ class RetentionActionSpec:
         return round(self.acceptance_rate * self.efficacy_given_accept, 4)
 
 
-RETENTION_CATALOG: dict[str, RetentionActionSpec] = {
+RETENTION_CATALOG: Dict[str, RetentionActionSpec] = {
     "A0": RetentionActionSpec(
         code="A0",
         name="Không can thiệp (Baseline)",
@@ -95,14 +76,7 @@ def compute_proxy_clv(
 
     Luôn tính trên MonthlyCharges gốc trước ưu đãi để tránh trừ trùng chi phí.
     """
-    _validate(monthly_charges, lower=0)
-    _validate(horizon_months, lower=1)
-    _validate(contribution_margin, lower=0, upper=1)
-    if int(horizon_months) != horizon_months or contribution_margin == 0:
-        raise ValueError("Kỳ hạn phải nguyên dương, margin phải dương")
-    value = float(monthly_charges) * int(horizon_months) * float(contribution_margin)
-    _validate(value, lower=0)
-    return round(value, 2)
+    return round(float(monthly_charges) * int(horizon_months) * float(contribution_margin), 2)
 
 
 class RetentionPolicy:
@@ -115,10 +89,6 @@ class RetentionPolicy:
         cost: float,
         success_rate: float,
     ) -> None:
-        _validate(clv, lower=0)
-        _validate(churn_prob, lower=0, upper=1)
-        _validate(cost, lower=0)
-        _validate(success_rate, lower=0, upper=1)
         self.clv = float(clv)
         self.churn_prob = float(churn_prob)
         self.cost = float(cost)
@@ -132,7 +102,7 @@ class RetentionPolicy:
         """Giá trị ròng kỳ vọng tăng thêm: ENV = B - C."""
         return self.expected_benefit() - self.cost
 
-    def breakeven_prob(self) -> float | None:
+    def breakeven_prob(self) -> Optional[float]:
         """Ngưỡng hòa vốn xác suất rời bỏ: p* = C / (r * V)."""
         denom = self.success_rate * self.clv
         if denom <= 0:

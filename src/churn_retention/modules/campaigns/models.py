@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-import json
-import math
-import uuid
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from enum import Enum
-from numbers import Real
-from typing import Any
+from typing import Any, Dict, List, Optional
+import uuid
 
 
 class CampaignStatus(str, Enum):
@@ -56,33 +53,15 @@ class Campaign:
     model_version: str
     scoring_run_id: str
     budget: float
-    assumptions: dict[str, Any] = field(default_factory=dict)
+    assumptions: Dict[str, Any] = field(default_factory=dict)
     status: CampaignStatus = CampaignStatus.SIMULATED
-    results: dict[str, Any] = field(default_factory=dict)
-    created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
-    updated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
-
-    def __post_init__(self) -> None:
-        if (
-            isinstance(self.budget, bool)
-            or not isinstance(self.budget, Real)
-            or not math.isfinite(self.budget)
-            or self.budget < 0
-        ):
-            raise ValueError("Campaign budget must be finite and non-negative")
-        if any(
-            not isinstance(value, str) or not value.strip()
-            for value in (
-                self.campaign_id,
-                self.dataset_id,
-                self.model_version,
-                self.scoring_run_id,
-            )
-        ):
-            raise ValueError("Campaign identity/provenance cannot be empty")
-        if not isinstance(self.assumptions, dict) or not isinstance(self.results, dict):
-            raise TypeError("Campaign snapshot must contain objects")
-        json.dumps([self.assumptions, self.results], allow_nan=False)
+    results: Dict[str, Any] = field(default_factory=dict)
+    created_at: str = field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+    )
+    updated_at: str = field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+    )
 
     @classmethod
     def create_new(
@@ -92,12 +71,12 @@ class Campaign:
         model_version: str,
         scoring_run_id: str,
         budget: float,
-        assumptions: dict[str, Any],
-        results: dict[str, Any] | None = None,
+        assumptions: Dict[str, Any],
+        results: Optional[Dict[str, Any]] = None,
         status: CampaignStatus = CampaignStatus.SIMULATED,
     ) -> Campaign:
         """Tạo một chiến dịch mới với UUID và timestamp hợp lệ."""
-        now_iso = datetime.now(UTC).isoformat()
+        now_iso = datetime.now(timezone.utc).isoformat()
         return cls(
             campaign_id=str(uuid.uuid4()),
             name=name.strip() or f"Campaign_{now_iso[:10]}",
@@ -114,7 +93,7 @@ class Campaign:
 
     def with_status(self, new_status: CampaignStatus) -> Campaign:
         """Tạo bản sao mới với trạng thái được cập nhật (bảo toàn tính bất biến)."""
-        now_iso = datetime.now(UTC).isoformat()
+        now_iso = datetime.now(timezone.utc).isoformat()
         return Campaign(
             campaign_id=self.campaign_id,
             name=self.name,
@@ -129,14 +108,14 @@ class Campaign:
             updated_at=now_iso,
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> Dict[str, Any]:
         """Chuyển đổi thành từ điển tuần tự hóa được sang JSON."""
         d = asdict(self)
         d["status"] = self.status.value
         return d
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> Campaign:
+    def from_dict(cls, data: Dict[str, Any]) -> Campaign:
         """Tái cấu trúc đối tượng Campaign từ từ điển."""
         status_val = data.get("status", CampaignStatus.SIMULATED.value)
         status = CampaignStatus(status_val) if isinstance(status_val, str) else status_val

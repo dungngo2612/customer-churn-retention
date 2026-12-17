@@ -6,6 +6,6 @@ from churn_retention.adapters.task_queue.queue import (
 )
 
 __all__ = [
-    "SqliteTaskQueue",
     "TaskQueue",
+    "SqliteTaskQueue",
 ]

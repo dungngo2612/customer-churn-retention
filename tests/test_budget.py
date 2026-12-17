@@ -1,26 +1,32 @@
-"""Unit tests for Budget-constrained Retention Allocation module.
+"""ILP allocation: budget feasibility, legal single choices and exhaustive oracle."""
 
-Kiểm thử toàn diện các yêu cầu của Task 1 (Chọn can thiệp theo ngân sách):
-1. Ngân sách 0: Không can thiệp tốn phí nào được chọn, tổng chi phí = 0.
-2. Ngân sách nhỏ: Tổng chi phí không vượt B, ưu tiên can thiệp có tỷ số ΔEV / C cao nhất.
-3. Ngân sách đủ: Mọi khách có can thiệp dương đều được phân bổ.
-4. Hành động chi phí 0: Được chọn ngay mà không bị lỗi chia cho 0.
-5. Lợi ích âm: Các cặp có ΔEV <= 0 tuyệt đối không được chọn, khách về A0.
-6. Mỗi khách tối đa một hành động: Không bao giờ phân bổ trùng 2 hành động cho 1 khách.
-7. Tổng chi phí không bao giờ vượt B: Bất kể cấu hình dữ liệu và ngân sách.
-8. Đối chiếu trên bộ 5-10 khách nhỏ: So sánh với nghiệm vét cạn (Brute-Force), tính Optimality Gap.
-9. Ghi nhận rõ: Đây là thuật toán heuristic xấp xỉ bài toán Ba-lô đa lựa chọn (MCKP).
-"""
+import sys
+from pathlib import Path
+
+SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
 
 import unittest
-
 import pandas as pd
+import numpy as np
 
+from churn_retention.modules.retention.policy import (
+    RetentionPolicy,
+    compute_proxy_clv,
+)
 from churn_retention.modules.retention.use_cases import (
     ActionConfig,
+    Condition,
     ValidationError,
-    compare_greedy_vs_optimal,
+    default_actions,
     select_actions_under_budget,
+    solve_optimal_budget_brute_force,
+    compare_ilp_vs_optimal,
+)
+from churn_retention.modules.retention.budget import (
+    BUDGET_COLUMNS,
+    compute_optimality_gap,
 )
 
 
@@ -29,40 +35,31 @@ class TestBudgetOptimization(unittest.TestCase):
 
     def setUp(self):
         """Tạo bộ dữ liệu chuẩn 6 khách hàng (5-10 khách) với các mức rủi ro và cước khác nhau."""
-        self.customers = pd.DataFrame(
-            [
-                {
-                    "customerID": f"CUST-0{i}",
-                    "Churn": "No",
-                    "tenure": 6 + i * 4,
-                    "MonthlyCharges": 30.0 + i * 15.0,  # 45, 60, 75, 90, 105, 120
-                    "TotalCharges": (30.0 + i * 15.0) * (6 + i * 4),
-                    "Contract": "Month-to-month" if i % 2 == 1 else "One year",
-                    "PaymentMethod": "Electronic check"
-                    if i % 2 == 1
-                    else "Credit card (automatic)",
-                    "InternetService": "Fiber optic",
-                    "TechSupport": "No",
-                    "OnlineSecurity": "No",
-                }
-                for i in range(1, 7)
-            ]
-        )
+        self.customers = pd.DataFrame([
+            {
+                "customerID": f"CUST-0{i}",
+                "Churn": "No",
+                "tenure": 6 + i * 4,
+                "MonthlyCharges": 30.0 + i * 15.0,  # 45, 60, 75, 90, 105, 120
+                "TotalCharges": (30.0 + i * 15.0) * (6 + i * 4),
+                "Contract": "Month-to-month" if i % 2 == 1 else "One year",
+                "PaymentMethod": "Electronic check" if i % 2 == 1 else "Credit card (automatic)",
+                "InternetService": "Fiber optic",
+                "TechSupport": "No",
+                "OnlineSecurity": "No",
+            }
+            for i in range(1, 7)
+        ])
 
         # Churn probability tăng dần từ 0.05 đến 0.85
-        self.predictions = pd.DataFrame(
-            [
-                {
-                    "customer_id": "CUST-01",
-                    "churn_prob": 0.05,
-                },  # Rủi ro rất thấp (lợi ích âm)
-                {"customer_id": "CUST-02", "churn_prob": 0.35},
-                {"customer_id": "CUST-03", "churn_prob": 0.50},
-                {"customer_id": "CUST-04", "churn_prob": 0.65},
-                {"customer_id": "CUST-05", "churn_prob": 0.75},
-                {"customer_id": "CUST-06", "churn_prob": 0.85},
-            ]
-        )
+        self.predictions = pd.DataFrame([
+            {"customer_id": "CUST-01", "churn_prob": 0.05},  # Rủi ro rất thấp (lợi ích âm)
+            {"customer_id": "CUST-02", "churn_prob": 0.35},
+            {"customer_id": "CUST-03", "churn_prob": 0.50},
+            {"customer_id": "CUST-04", "churn_prob": 0.65},
+            {"customer_id": "CUST-05", "churn_prob": 0.75},
+            {"customer_id": "CUST-06", "churn_prob": 0.85},
+        ])
 
     def test_budget_zero(self):
         """1. Kiểm tra trường hợp ngân sách B = 0: Không can thiệp tốn phí nào được chọn."""
@@ -79,9 +76,7 @@ class TestBudgetOptimization(unittest.TestCase):
         self.assertEqual(res["net_value"].sum(), 0.0)
 
     def test_budget_small_insufficient_for_all(self):
-        """2. Kiểm tra ngân sách nhỏ (B = 8.0 USD): Chỉ đủ cho đúng 1 hành động rẻ nhất (A1
-        cost=8.0).
-        """
+        """2. Kiểm tra ngân sách nhỏ (B = 8.0 USD): Chỉ đủ cho đúng 1 hành động rẻ nhất (A1 cost=8.0)."""
         res = select_actions_under_budget(
             customers=self.customers,
             predictions=self.predictions,
@@ -149,22 +144,18 @@ class TestBudgetOptimization(unittest.TestCase):
     def test_negative_benefit_never_selected(self):
         """5. Kiểm tra các cặp có ΔEV <= 0 tuyệt đối không được can thiệp."""
         # Khách hàng có xác suất rời bỏ cực thấp (1%)
-        low_risk_cust = pd.DataFrame(
-            [
-                {
-                    "customerID": "CUST-SAFE",
-                    "Churn": "No",
-                    "tenure": 60,
-                    "MonthlyCharges": 20.0,
-                    "TotalCharges": 1200.0,
-                    "Contract": "Two year",
-                    "PaymentMethod": "Bank transfer (automatic)",
-                    "InternetService": "DSL",
-                    "TechSupport": "Yes",
-                    "OnlineSecurity": "Yes",
-                }
-            ]
-        )
+        low_risk_cust = pd.DataFrame([{
+            "customerID": "CUST-SAFE",
+            "Churn": "No",
+            "tenure": 60,
+            "MonthlyCharges": 20.0,
+            "TotalCharges": 1200.0,
+            "Contract": "Two year",
+            "PaymentMethod": "Bank transfer (automatic)",
+            "InternetService": "DSL",
+            "TechSupport": "Yes",
+            "OnlineSecurity": "Yes",
+        }])
         low_risk_pred = pd.DataFrame([{"customer_id": "CUST-SAFE", "churn_prob": 0.01}])
 
         # Thậm chí ngân sách vô hạn B = 50,000 USD
@@ -209,12 +200,10 @@ class TestBudgetOptimization(unittest.TestCase):
             )
 
     def test_brute_force_comparison_and_optimality_gap(self):
-        """8. Đối chiếu trên bộ 6 khách (tập 5-10 khách): So sánh Greedy với Nghiệm tối ưu
-        toàn cục (Brute-Force).
-        """
+        """8. Đối chiếu trên bộ 6 khách (tập 5-10 khách): So sánh ILP với Nghiệm tối ưu toàn cục (Brute-Force)."""
         # Thử nghiệm trên ngân sách B = 25.0 USD
         budget = 25.0
-        comparison = compare_greedy_vs_optimal(
+        comparison = compare_ilp_vs_optimal(
             customers=self.customers,
             predictions=self.predictions,
             budget=budget,
@@ -222,22 +211,22 @@ class TestBudgetOptimization(unittest.TestCase):
 
         # Kiểm tra tính toàn vẹn của kết quả
         self.assertIn("optimality_gap", comparison)
-        self.assertIn("greedy_net_value", comparison)
+        self.assertIn("ilp_net_value", comparison)
         self.assertIn("optimal_net_value", comparison)
 
-        greedy_nv = comparison["greedy_net_value"]
+        ilp_nv = comparison["ilp_net_value"]
         opt_nv = comparison["optimal_net_value"]
         gap = comparison["optimality_gap"]
 
-        # Nghiệm tối ưu toàn cục luôn >= nghiệm tham lam
-        self.assertGreaterEqual(opt_nv + 1e-4, greedy_nv)
+        # Nghiệm tối ưu toàn cục luôn >= nghiệm ILP
+        self.assertGreaterEqual(opt_nv + 1e-4, ilp_nv)
         self.assertGreaterEqual(gap, 0.0)
 
-        # Greedy knapsack trên tập thực tế có khoảng cách tối ưu thường < 20%
-        self.assertLess(gap, 0.25)
+        # ILP phải khớp nghiệm vét cạn trong sai số số học
+        self.assertAlmostEqual(gap, 0.0, places=4)
 
         # Kiểm tra ngân sách không bị vi phạm ở cả 2 nghiệm
-        self.assertLessEqual(comparison["greedy_cost"], budget + 1e-7)
+        self.assertLessEqual(comparison["ilp_cost"], budget + 1e-7)
         self.assertLessEqual(comparison["optimal_cost"], budget + 1e-7)
 
     def test_negative_budget_raises_validation_error(self):
@@ -248,6 +237,24 @@ class TestBudgetOptimization(unittest.TestCase):
                 predictions=self.predictions,
                 budget=-10.0,
             )
+
+    def test_ilp_exact_global_optimum_and_selects_a3(self):
+        """10. Kiểm tra ILP đạt nghiệm tối ưu toàn cục (Gap = 0%) và biết nâng cấp khách VIP lên A3."""
+        for budget in (15.0, 25.0, 50.0, 100.0):
+            comparison = compare_ilp_vs_optimal(
+                customers=self.customers,
+                predictions=self.predictions,
+                budget=budget,
+            )
+            self.assertEqual(comparison["optimality_gap"], 0.0)
+            self.assertTrue(comparison["is_optimal"])
+
+        res_full = select_actions_under_budget(
+            customers=self.customers,
+            predictions=self.predictions,
+            budget=10000.0,
+        )
+        self.assertGreater((res_full["action_code"] == "A3").sum(), 0)
 
 
 if __name__ == "__main__":

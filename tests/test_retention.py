@@ -1,22 +1,31 @@
 """Unit tests for Customer Churn Retention economic evaluation and recommendation module."""
 
-# Thêm thư mục src vào sys.path để test chạy độc lập mà không bắt buộc phải pip install -e .
-import unittest
+import sys
+from pathlib import Path
 
+# Thêm thư mục src vào sys.path để test chạy độc lập mà không bắt buộc phải pip install -e .
+SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+import unittest
 import pandas as pd
+import numpy as np
 
 from churn_retention.modules.retention.policy import (
+    RetentionActionSpec,
     RETENTION_CATALOG,
-    RetentionPolicy,
     compute_proxy_clv,
+    RetentionPolicy,
 )
 from churn_retention.modules.retention.use_cases import (
-    OPTION_COLUMNS,
-    RANK_COLUMNS,
+    ActionConfig,
     default_actions,
     evaluate_actions,
     recommend,
     sensitivity_by_margin,
+    RANK_COLUMNS,
+    OPTION_COLUMNS,
 )
 
 
@@ -66,41 +75,37 @@ class TestRetentionUseCases(unittest.TestCase):
 
     def setUp(self):
         """Tạo dữ liệu mẫu gồm 2 khách hàng: 1 khách rủi ro cao, 1 khách rủi ro cực thấp."""
-        self.customers = pd.DataFrame(
-            [
-                {
-                    "customerID": "CUST-HIGH",
-                    "Churn": "No",
-                    "tenure": 12,
-                    "MonthlyCharges": 90.0,
-                    "TotalCharges": 1080.0,
-                    "Contract": "Month-to-month",
-                    "PaymentMethod": "Electronic check",
-                    "InternetService": "Fiber optic",
-                    "TechSupport": "No",
-                    "OnlineSecurity": "No",
-                },
-                {
-                    "customerID": "CUST-LOW",
-                    "Churn": "No",
-                    "tenure": 48,
-                    "MonthlyCharges": 25.0,
-                    "TotalCharges": 1200.0,
-                    "Contract": "Two year",
-                    "PaymentMethod": "Bank transfer (automatic)",
-                    "InternetService": "DSL",
-                    "TechSupport": "Yes",
-                    "OnlineSecurity": "Yes",
-                },
-            ]
-        )
+        self.customers = pd.DataFrame([
+            {
+                "customerID": "CUST-HIGH",
+                "Churn": "No",
+                "tenure": 12,
+                "MonthlyCharges": 90.0,
+                "TotalCharges": 1080.0,
+                "Contract": "Month-to-month",
+                "PaymentMethod": "Electronic check",
+                "InternetService": "Fiber optic",
+                "TechSupport": "No",
+                "OnlineSecurity": "No",
+            },
+            {
+                "customerID": "CUST-LOW",
+                "Churn": "No",
+                "tenure": 48,
+                "MonthlyCharges": 25.0,
+                "TotalCharges": 1200.0,
+                "Contract": "Two year",
+                "PaymentMethod": "Bank transfer (automatic)",
+                "InternetService": "DSL",
+                "TechSupport": "Yes",
+                "OnlineSecurity": "Yes",
+            },
+        ])
 
-        self.predictions = pd.DataFrame(
-            [
-                {"customer_id": "CUST-HIGH", "churn_prob": 0.85},
-                {"customer_id": "CUST-LOW", "churn_prob": 0.02},
-            ]
-        )
+        self.predictions = pd.DataFrame([
+            {"customer_id": "CUST-HIGH", "churn_prob": 0.85},
+            {"customer_id": "CUST-LOW", "churn_prob": 0.02},
+        ])
 
     def test_evaluate_actions_schema_and_counts(self):
         """Kiểm tra cấu trúc đầu ra của evaluate_actions."""

@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-import uuid
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from enum import Enum
-from typing import Any
+from typing import Any, Dict, Optional
+import uuid
 
 
 class JobStatus(str, Enum):
@@ -33,38 +33,30 @@ class TaskJob:
     job_id: str
     job_type: JobType
     idempotency_key: str
-    payload: dict[str, Any]
+    payload: Dict[str, Any]
     status: JobStatus = JobStatus.PENDING
     max_retries: int = 3
     retry_count: int = 0
-    error_reason: str | None = None
-    error_type: str | None = None
-    result: dict[str, Any] | None = None
-    created_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
-    updated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
-
-    def __post_init__(self) -> None:
-        if not self.idempotency_key.strip():
-            raise ValueError("Idempotency key cannot be empty")
-        if (
-            any(
-                isinstance(v, bool) or not isinstance(v, int) or v < 0
-                for v in (self.max_retries, self.retry_count)
-            )
-            or self.retry_count > self.max_retries
-        ):
-            raise ValueError("Retry counts must be non-negative integers within the limit")
+    error_reason: Optional[str] = None
+    error_type: Optional[str] = None
+    result: Optional[Dict[str, Any]] = None
+    created_at: str = field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+    )
+    updated_at: str = field(
+        default_factory=lambda: datetime.now(timezone.utc).isoformat()
+    )
 
     @classmethod
     def create(
         cls,
         job_type: JobType,
         idempotency_key: str,
-        payload: dict[str, Any],
+        payload: Dict[str, Any],
         max_retries: int = 3,
     ) -> TaskJob:
         """Khởi tạo một tác vụ mới với UUID duy nhất."""
-        now_iso = datetime.now(UTC).isoformat()
+        now_iso = datetime.now(timezone.utc).isoformat()
         return cls(
             job_id=str(uuid.uuid4()),
             job_type=job_type,
@@ -83,13 +75,13 @@ class TaskJob:
     def with_status(
         self,
         new_status: JobStatus,
-        result: dict[str, Any] | None = None,
-        error_reason: str | None = None,
-        error_type: str | None = None,
+        result: Optional[Dict[str, Any]] = None,
+        error_reason: Optional[str] = None,
+        error_type: Optional[str] = None,
         increment_retry: bool = False,
     ) -> TaskJob:
         """Tạo bản sao mới với trạng thái cập nhật (đảm bảo tính bất biến)."""
-        now_iso = datetime.now(UTC).isoformat()
+        now_iso = datetime.now(timezone.utc).isoformat()
         new_retry = self.retry_count + (1 if increment_retry else 0)
         return TaskJob(
             job_id=self.job_id,
@@ -99,18 +91,14 @@ class TaskJob:
             status=new_status,
             max_retries=self.max_retries,
             retry_count=new_retry,
-            error_reason=None
-            if new_status == JobStatus.SUCCESS
-            else (error_reason if error_reason is not None else self.error_reason),
-            error_type=None
-            if new_status == JobStatus.SUCCESS
-            else (error_type if error_type is not None else self.error_type),
+            error_reason=error_reason if error_reason is not None else self.error_reason,
+            error_type=error_type if error_type is not None else self.error_type,
             result=result if result is not None else self.result,
             created_at=self.created_at,
             updated_at=now_iso,
         )
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> Dict[str, Any]:
         d = asdict(self)
         d["job_type"] = self.job_type.value
         d["status"] = self.status.value

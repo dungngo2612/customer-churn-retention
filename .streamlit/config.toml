@@ -1,15 +1,24 @@
-# Local defaults; the single-admin launcher additionally validates and enforces these.
-[server]
-address = "127.0.0.1"
-headless = true
-enableCORS = true
-enableXsrfProtection = true
-enableStaticServing = false
-maxUploadSize = 2
-fileWatcherType = "none"
+[theme]
+base = "light"
+primaryColor = "#3878d4"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f5f7fa"
+textColor = "#263143"
+font = "Retention Inter, sans-serif"
+baseFontSize = 14
+baseRadius = "small"
+borderColor = "#e9ecf0"
+showSidebarBorder = true
+
+[theme.sidebar]
+backgroundColor = "#fafbfc"
+secondaryBackgroundColor = "#f0f3f7"
+textColor = "#465367"
+primaryColor = "#3878d4"
 
 [client]
-showErrorDetails = "none"
+showErrorDetails = false
+toolbarMode = "viewer"
 
-[browser]
-gatherUsageStats = false
+[ui]
+hideTopBar = false

@@ -4,7 +4,6 @@ venv/
 .env
 .env.*
 !.env.example
-!.env.shared
 
 # Python and tooling
 __pycache__/
@@ -22,12 +21,7 @@ dist/
 /data/**
 !/data/.gitkeep
 /artifacts/**
-!/artifacts/
 !/artifacts/.gitkeep
-!/artifacts/references/
-!/artifacts/references/telco-train-v2.zip
-!/artifacts/splits/
-!/artifacts/splits/dataset_splits.csv
 *.csv
 *.tsv
 *.parquet
@@ -38,15 +32,10 @@ dist/
 *.cbm
 *.onnx
 
-# Databases and runtime state
-*.db
-*.sqlite
-*.sqlite3
+# Local dependencies for the downloaded Tabler preview
+/edu-tabler/goc/.pnpm-store/
+/edu-tabler/goc/node_modules/
 
-# MLflow tracking
-mlruns/
-mlflow.db
-catboost_info/
-
-# Isolated Dashboard preview state
-/.dashboard-preview/
+# Precompiled Tabler assets are application source, not generated app installers.
+!/app-cua-toi/web/vendor/tabler/dist/
+!/app-cua-toi/web/vendor/tabler/dist/**

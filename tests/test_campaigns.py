@@ -2,31 +2,34 @@
 
 Kiểm thử toàn diện các yêu cầu:
 1. Tạo và truy xuất chiến dịch với đầy đủ các trường:
-campaign_id, name, dataset_id, model_version, scoring_run_id, budget, assumptions, status,
-results, created_at.
+   campaign_id, name, dataset_id, model_version, scoring_run_id, budget, assumptions, status, results, created_at.
 2. Lưu trữ bền vững (Persistence): Đóng và mở lại kết nối SQLite dữ liệu vẫn nguyên vẹn.
-3. Tính bất biến (Immutability): Đổi mô hình/scoring run mới tạo chiến dịch mới, chiến
-dịch cũ giữ nguyên.
-4. Xuất danh sách CSV: customer_id, hành động, chi phí, lợi ích kỳ vọng; chuyển trạng thái
-sang EXPORTED.
+3. Tính bất biến (Immutability): Đổi mô hình/scoring run mới tạo chiến dịch mới, chiến dịch cũ giữ nguyên.
+4. Xuất danh sách CSV: customer_id, hành động, chi phí, lợi ích kỳ vọng; chuyển trạng thái sang EXPORTED.
 5. Xử lý lỗi và xác thực đầu vào (ngân sách âm, ID không tồn tại).
 """
 
+import sys
+from pathlib import Path
 import tempfile
 import unittest
-from pathlib import Path
 
-from churn_retention.adapters.database.campaigns.repository import (
-    SqliteCampaignRepository,
-)
-from churn_retention.modules.campaigns.models import CampaignStatus
+SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+if str(SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(SRC_DIR))
+
+from churn_retention.modules.campaigns.models import Campaign, CampaignStatus
 from churn_retention.modules.campaigns.use_cases import (
-    EXPORT_COLUMNS,
     CampaignNotFoundError,
     create_campaign,
-    export_campaign_csv,
     get_campaign,
     list_campaigns,
+    export_campaign_dataframe,
+    export_campaign_csv,
+    EXPORT_COLUMNS,
+)
+from churn_retention.adapters.database.campaigns.repository import (
+    SqliteCampaignRepository,
 )
 
 
@@ -139,7 +142,7 @@ class TestCampaignManagement(unittest.TestCase):
         self.assertEqual(len(reopened_camp.results["allocations"]), 3)
 
     def test_immutability_on_new_model_version(self):
-        "3. Kiểm tra tính bất biến: Đổi model mới thì tạo chiến dịch mới, không đổi chiến dịch cũ."
+        """3. Kiểm tra tính bất biến: Đổi model mới thì tạo chiến dịch mới, không đổi chiến dịch cũ."""
         camp_v1 = create_campaign(
             name="Campaign with Model V1",
             dataset_id="dataset-001",
@@ -151,7 +154,7 @@ class TestCampaignManagement(unittest.TestCase):
             repository=self.repo,
         )
 
-        # Chuyển mô hình (ví dụ XGBoost/CatBoost seed 99) rồi chạy mô phỏng mới.
+        # Người dùng chuyển sang mô hình mới (ví dụ XGBoost hoặc CatBoost seed 99) và chạy mô phỏng mới
         camp_v2 = create_campaign(
             name="Campaign with Model V2",
             dataset_id="dataset-001",
@@ -194,9 +197,7 @@ class TestCampaignManagement(unittest.TestCase):
         self.assertEqual(camp.status, CampaignStatus.SIMULATED)
 
         # Xuất CSV (mặc định chỉ xuất các khách được can thiệp: loại trừ A0)
-        csv_str = export_campaign_csv(
-            camp.campaign_id, only_interventions=True, repository=self.repo
-        )
+        csv_str = export_campaign_csv(camp.campaign_id, only_interventions=True, repository=self.repo)
 
         # Kiểm tra cấu trúc CSV
         lines = csv_str.strip().split("\n")

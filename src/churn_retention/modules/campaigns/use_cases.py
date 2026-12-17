@@ -3,21 +3,13 @@
 from __future__ import annotations
 
 import io
-import math
-import uuid
-from dataclasses import replace
-from numbers import Real
-from typing import TYPE_CHECKING, Any
-
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
 import pandas as pd
 
-from churn_retention.contracts.application_security import reject_credentials
 from churn_retention.modules.campaigns.models import Campaign, CampaignStatus
 
 if TYPE_CHECKING:
-    from churn_retention.adapters.database.campaigns.repository import (
-        CampaignRepository,
-    )
+    from churn_retention.adapters.database.campaigns.repository import CampaignRepository
 
 
 class CampaignNotFoundError(KeyError):
@@ -29,7 +21,6 @@ def get_default_repository() -> Any:
     from churn_retention.adapters.database.campaigns.repository import (
         SqliteCampaignRepository,
     )
-
     return SqliteCampaignRepository()
 
 
@@ -39,11 +30,10 @@ def create_campaign(
     model_version: str,
     scoring_run_id: str,
     budget: float,
-    assumptions: dict[str, Any],
-    results: dict[str, Any] | None = None,
+    assumptions: Dict[str, Any],
+    results: Optional[Dict[str, Any]] = None,
     status: CampaignStatus = CampaignStatus.SIMULATED,
-    repository: CampaignRepository | None = None,
-    idempotency_key: str | None = None,
+    repository: Optional[CampaignRepository] = None,
 ) -> Campaign:
     """Tạo mới một chiến dịch mô phỏng và lưu trữ bất biến vào cơ sở dữ liệu.
 
@@ -51,12 +41,7 @@ def create_campaign(
     (dataset_id, model_version, scoring_run_id). Khi thay đổi mô hình hoặc dữ liệu,
     hệ thống tạo chiến dịch mới và bảo toàn 100% dữ liệu của chiến dịch cũ.
     """
-    if (
-        isinstance(budget, bool)
-        or not isinstance(budget, Real)
-        or not math.isfinite(budget)
-        or budget < 0
-    ):
+    if budget < 0:
         raise ValueError(f"Ngân sách chiến dịch không được âm: {budget}")
 
     repo = repository or get_default_repository()
@@ -72,30 +57,13 @@ def create_campaign(
         status=status,
     )
 
-    if idempotency_key is not None:
-        if not idempotency_key.strip():
-            raise ValueError("Campaign idempotency key cannot be empty")
-        campaign = replace(
-            campaign,
-            campaign_id=str(uuid.uuid5(uuid.NAMESPACE_URL, "churn-campaign:" + idempotency_key)),
-        )
-        existing = repo.get(campaign.campaign_id)
-        if existing is not None:
-            campaign = replace(campaign, created_at=existing.created_at)
-    try:
-        repo.save(campaign)
-    except ValueError:
-        # A concurrent identical intent may have won after the initial read.
-        existing = repo.get(campaign.campaign_id) if idempotency_key is not None else None
-        if existing is None:
-            raise
-        repo.save(replace(campaign, created_at=existing.created_at))
-    return repo.get(campaign.campaign_id) or campaign
+    repo.save(campaign)
+    return campaign
 
 
 def get_campaign(
     campaign_id: str,
-    repository: CampaignRepository | None = None,
+    repository: Optional[CampaignRepository] = None,
 ) -> Campaign:
     """Lấy thông tin chi tiết một chiến dịch theo ID."""
     repo = repository or get_default_repository()
@@ -106,8 +74,8 @@ def get_campaign(
 
 
 def list_campaigns(
-    repository: CampaignRepository | None = None,
-) -> list[Campaign]:
+    repository: Optional[CampaignRepository] = None,
+) -> List[Campaign]:
     """Lấy danh sách tất cả các chiến dịch đã lưu trong hệ thống."""
     repo = repository or get_default_repository()
     return repo.list_all()
@@ -125,7 +93,7 @@ EXPORT_COLUMNS = [
 
 def export_campaign_dataframe(
     campaign_id: str,
-    repository: CampaignRepository | None = None,
+    repository: Optional[CampaignRepository] = None,
 ) -> pd.DataFrame:
     """Trích xuất danh sách khách hàng được chọn can thiệp dưới dạng DataFrame."""
     campaign = get_campaign(campaign_id, repository)
@@ -150,40 +118,22 @@ def export_campaign_dataframe(
     return df[EXPORT_COLUMNS].copy()
 
 
-def safe_export_frame(frame: pd.DataFrame) -> pd.DataFrame:
-    """Escape untrusted text cells for spreadsheet consumers; do not change stored IDs."""
-    frame = frame.copy()
-    reject_credentials(frame.to_dict(orient="records"))
-    for column in frame.columns:
-        frame[column] = frame[column].map(
-            lambda value: (
-                "'" + value
-                if isinstance(value, str)
-                and (
-                    value.lstrip().startswith(("=", "+", "-", "@"))
-                    or value.startswith(("\t", "\r", "\n"))
-                )
-                else value
-            )
-        )
-    return frame
-
-
 def export_campaign_csv(
     campaign_id: str,
     only_interventions: bool = True,
-    repository: CampaignRepository | None = None,
+    repository: Optional[CampaignRepository] = None,
+    *,
+    mark_exported: bool = True,
 ) -> str:
-    """Xuất danh sách khách hàng được chọn can thiệp ra định dạng CSV và chuyển trạng thái
-    sang EXPORTED.
+    """Xuất danh sách khách hàng được chọn can thiệp ra định dạng CSV và chuyển trạng thái sang EXPORTED.
 
     Cột đầu ra chuẩn:
-    customer_id: Mã định danh khách hàng
-    action_code: Mã hành động
-    action_name: Tên hành động can thiệp
-    cost: Chi phí can thiệp kỳ vọng ($)
-    benefit: Lợi ích kinh tế kỳ vọng ($)
-    net_value: Giá trị ròng kỳ vọng ($)
+        customer_id: Mã định danh khách hàng
+        action_code: Mã hành động
+        action_name: Tên hành động can thiệp
+        cost: Chi phí can thiệp kỳ vọng ($)
+        benefit: Lợi ích kinh tế kỳ vọng ($)
+        net_value: Giá trị ròng kỳ vọng ($)
     """
     repo = repository or get_default_repository()
     campaign = get_campaign(campaign_id, repo)
@@ -193,11 +143,12 @@ def export_campaign_csv(
         df = df[df["action_code"] != "A0"]
 
     csv_buffer = io.StringIO()
-    safe_export_frame(df).to_csv(csv_buffer, index=False, encoding="utf-8")
+    df.to_csv(csv_buffer, index=False, encoding="utf-8")
     csv_content = csv_buffer.getvalue()
 
-    # Cập nhật trạng thái chiến dịch sang EXPORTED
-    updated_campaign = campaign.with_status(CampaignStatus.EXPORTED)
-    repo.save(updated_campaign)
+    # Preparing a download must be read-only. Mark only on an explicit export action.
+    if mark_exported:
+        updated_campaign = campaign.with_status(CampaignStatus.EXPORTED)
+        repo.save(updated_campaign)
 
     return csv_content
