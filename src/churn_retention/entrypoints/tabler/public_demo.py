@@ -50,8 +50,8 @@ def create_demo(source=None):
         if path == "/" or path.startswith("/assets/"):
             return await call_next(request)
         if request.method not in ("GET", "HEAD"):
-            if path not in ("/api/scenario", "/api/campaigns") and not (
-                path.startswith("/api/customers/") and path.endswith(("/approve", "/contacts"))
+            if path not in ("/api/scenario", "/api/campaigns", "/api/mail/unlock", "/api/mail/lock") and not (
+                path.startswith("/api/customers/") and path.endswith(("/approve", "/contacts", "/gmail"))
                 or path.startswith("/api/campaigns/") and path.endswith("/export")
             ):
                 return JSONResponse({"detail": "Tính năng chỉ có trên máy cá nhân."}, status_code=403)

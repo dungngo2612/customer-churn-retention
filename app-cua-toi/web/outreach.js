@@ -81,7 +81,7 @@ function mountOutreach(root, id, detail) {
     get('#direct-send').hidden=true;
     get('#mail-fields').hidden=true;
     get('#gmail-open').hidden=true;
-    get('h3').textContent='Liên hệ mô phỏng';
+    get('h3').textContent='Liên hệ khách hàng';
     get('#feedback .form-hint').textContent='Chỉ lưu trong phiên demo. Không nhập thông tin cá nhân.';
   }
   const draft=get('#draft'), mail=get('#test-mail'), title=get('#mail-title'), preview=get('#draft-preview');
@@ -92,9 +92,15 @@ function mountOutreach(root, id, detail) {
   const picker=get('#recipient-picker');
   picker.onchange=()=>{mail.value=picker.value;clearPreview();updateSend();};
   const signature=()=>JSON.stringify([mail.value,title.value.trim(),draft.value.trim()]);
+  const gmail=demo?demoGmail(root,get,updateSend):null;
+  if (gmail) { provider='Gmail'; gmail.sync(); }
   function updateSend() {
     if (demo) {
-      hint.textContent='Bản demo chỉ cho xem và sao chép nội dung, không gửi thư thật.';
+      get('#gmail-admin').hidden=mode!=='email';
+      get('#mail-fields').hidden=send.hidden=mode!=='email'||!gmail.active();
+      send.disabled=send.hidden||sending||!mail.validity.valid||gmail.left()<=0||lastSubmission===signature();
+      send.textContent=sending?'Đang gửi…':'Gửi email';
+      hint.textContent=send.hidden?'Bạn có thể xem và sao chép bản nháp. Chỉ quản trị viên được gửi thư.':'Kiểm tra người nhận. Thư thật sẽ có tiền tố [Demo].';
       return;
     }
     send.hidden=mode!=='email';
@@ -134,8 +140,8 @@ function mountOutreach(root, id, detail) {
     sending=true;
     updateSend();
     try {
-      const rows=await post('/customers/'+encodeURIComponent(id)+'/demo-email',
-        {version:detail.version,action_code:code,recipient,subject:title.value,text:draft.value});
+      const body={version:detail.version,action_code:code,recipient,subject:title.value,text:draft.value};
+      const rows=demo?await gmail.send(endpoint,body):await post(endpoint+'/demo-email',body);
       lastSubmission=submitted;
       revision++;
       render(rows);

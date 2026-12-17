@@ -99,6 +99,47 @@ def test_direct_mail(bench, client, monkeypatch):
     assert calls[0][0]['to'] == [address]
 
 
+def test_classroom_mail(bench, monkeypatch, tmp_path):
+    import hashlib
+    from churn_retention.entrypoints.tabler import google_mail
+    from churn_retention.entrypoints.tabler.public_demo import create_demo
+    monkeypatch.setenv('RAILWAY_VOLUME_MOUNT_PATH', str(tmp_path))
+    monkeypatch.setenv('MAIL_PIN_DIGEST', hashlib.sha256(b'1234567890').hexdigest())
+    monkeypatch.setattr(google_mail, 'today', lambda: '2026-12-18')
+    calls = []
+    def fake(token, mail):
+        calls.append(mail.subject)
+        return 200 if mail.subject != 'invalid' else 401
+    monkeypatch.setattr(google_mail, 'transmit', fake)
+    app = create_demo(bench)
+    headers = {'origin':'http://testserver', 'authorization':'Bearer fake-for-testing'}
+    with TestClient(app, headers=headers) as a, TestClient(app, headers=headers) as b:
+        version = a.get('/api/overview').json()['version']
+        path = '/api/customers/C%5B00%5D/gmail'
+        body = dict(version=version, action_code='A3', recipient='demo@example.invalid',
+                    subject='check', text='Chào bạn')
+        credentials = dict(pin='1234567890', client_id='sample.apps.googleusercontent.com')
+        unlock = '/api/mail/unlock'
+        assert a.post(unlock, json={'pin':'0'}).status_code == 403
+        assert a.post(unlock, json=credentials).json()['remaining'] == 10
+        assert b.post(path, json=body).status_code == 403
+        assert a.post(path, json=dict(body,subject='invalid')).status_code == 502
+        assert a.post(path, json=body).json()['remaining'] == 9
+        assert a.post(path, json=body).status_code == 409
+        assert b.post(unlock, json={'pin':credentials['pin']}).json()['remaining'] == 9
+        for i in range(9):
+            assert b.post(path, json=dict(body,subject=str(i))).json()['remaining'] == 8-i
+        assert a.post(path, json=dict(body,subject='11')).status_code == 429
+        assert len(calls) == 11
+        monkeypatch.setattr(google_mail, 'today', lambda: '2026-12-19')
+        assert a.post(path, json=body).json()['remaining'] == 9
+        assert a.post('/api/mail/lock',json={}).is_success
+        assert a.post(path, json=body).status_code == 403
+        for _ in range(5):
+            assert a.post(unlock, json={'pin':'0'}).status_code == 403
+        assert a.post(unlock, json=credentials).status_code == 429
+
+
 def test_public_demo_isolated(bench, monkeypatch):
     from churn_retention.entrypoints.tabler.public_demo import create_demo
     monkeypatch.setenv('GMAIL_SENDER', 'local@example.invalid')

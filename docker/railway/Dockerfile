@@ -9,5 +9,5 @@ COPY src/ src/
 COPY app-cua-toi/web/ app-cua-toi/web/
 COPY data/telco_churn.csv data/telco_churn.csv
 COPY artifacts/bundles/catboost-20261018T130222-seed42/ artifacts/bundles/catboost-20261018T130222-seed42/
-USER 10001
+ENTRYPOINT ["python","-c","import os,sys; os.path.isdir('/maildata') and os.chown('/maildata',10001,10001); os.setgroups([]); os.setgid(10001); os.setuid(10001); os.execvp(sys.argv[1],sys.argv[1:])"]
 CMD ["sh","-c","exec python -m uvicorn churn_retention.entrypoints.tabler.public_demo:create_demo --factory --workers 1 --host 0.0.0.0 --port ${PORT:-8080} --proxy-headers --forwarded-allow-ips='*' --no-access-log"]

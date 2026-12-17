@@ -16,6 +16,7 @@ from churn_retention.modules.campaigns import use_cases as campaigns
 from .service import ROOT, Scenario, Workbench, clean
 from .outreach import ContactEvent, journal
 from .demo_email import DemoEmail, send_demo, settings
+from . import google_mail
 
 
 class SaveRequest(BaseModel):
@@ -52,6 +53,14 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None,
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
         response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+        if public and request.url.path == "/":
+            policy = response.headers["Content-Security-Policy"]
+            response.headers["Content-Security-Policy"] = (
+                policy.replace("script-src 'self'", "script-src 'self' https://accounts.google.com/gsi/client")
+                .replace("connect-src 'self'", "connect-src 'self' https://accounts.google.com/gsi/")
+                .replace("style-src 'self'", "style-src 'self' https://accounts.google.com/gsi/style")
+                + "; frame-src https://accounts.google.com/gsi/")
+            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         return response
 
     @app.exception_handler(ValueError)
@@ -119,6 +128,21 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None,
                 and request.url.hostname in ("127.0.0.1", "localhost")
                 and not any(h in request.headers for h in (
                     "forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip")))
+
+    if public:
+        @app.post("/api/mail/unlock")
+        def unlock_mail(request: Request, body: google_mail.Unlock):
+            return google_mail.unlock(service, request, body)
+
+        @app.post("/api/mail/lock")
+        def lock_mail(request: Request):
+            google_mail.check_origin(request)
+            service.mail_until = 0
+            return {"locked": True}
+
+        @app.post("/api/customers/{customer_id}/gmail")
+        def api_send(customer_id: str, request: Request, body: DemoEmail):
+            return google_mail.send(service, customer_id, request, body)
 
     @app.get("/api/demo-email")
     def demo_mailbox(request: Request):
