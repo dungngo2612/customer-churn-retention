@@ -223,6 +223,7 @@ class Workbench:
                     objective=self.scenario.objective,
                 )
                 digest = hashlib.sha256(self.customers.to_csv(index=False).encode()).hexdigest()
+                self.dataset_digest = digest
                 self.version = hashlib.sha256((key + digest + self.model_version).encode()).hexdigest()[:20]
                 self._cache_key = key
                 self._comparison = None

@@ -14,6 +14,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from churn_retention.modules.campaigns import use_cases as campaigns
 from .service import ROOT, Scenario, Workbench, clean
+from .outreach import ContactEvent, journal
 
 
 class SaveRequest(BaseModel):
@@ -109,6 +110,14 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
     @app.get("/api/customers/{customer_id}")
     def customer_detail(customer_id: str):
         return service.customer_detail(customer_id)
+
+    @app.get("/api/customers/{customer_id}/contacts")
+    def contact_history(customer_id: str, version: str):
+        return journal(service, customer_id, version)
+
+    @app.post("/api/customers/{customer_id}/contacts")
+    def record_contact(customer_id: str, body: ContactEvent):
+        return journal(service, customer_id, body.version, body)
 
     @app.post("/api/customers/{customer_id}/approve")
     def approve(customer_id: str, body: VersionRequest):

@@ -54,7 +54,14 @@ async function launch() {
   backend = await startBackend(root, (line) => { log = (log + line).slice(-12000); });
   if (closing || mainWindow.isDestroyed()) { backend.child.kill(); return; }
   const origin = new URL(backend.url).origin;
-  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+      const target = new URL(url);
+      if (target.origin === 'https://mail.google.com' && target.pathname === '/mail/' &&
+          target.searchParams.get('view') === 'cm') {
+        require('electron').shell.openExternal(url);
+      }
+      return { action: 'deny' };
+    });
   mainWindow.webContents.on('will-navigate', (event, target) => {
     try { if (new URL(target).origin !== origin) event.preventDefault(); } catch { event.preventDefault(); }
   });

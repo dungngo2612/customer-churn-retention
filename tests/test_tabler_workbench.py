@@ -33,6 +33,29 @@ def client(bench):
     return TestClient(create_app(bench))
 
 
+def test_contact_journal(bench, client):
+    version = bench.overview()['version']
+    url = '/api/customers/C%5B00%5D/contacts'
+    event = dict(request_id=str(uuid.uuid4()), version=version, action_code='A3',
+                 channel='phone', status='waiting', note='Chờ phản hồi')
+    for _ in range(2):
+        response = client.post(url, json=event)
+        assert response.status_code == 200, response.text
+        assert len(response.json()) == 1
+    assert client.post(url, json=dict(event, status='callback')).is_error
+    assert client.post(url, json=dict(event, action_code='A2')).is_error
+    assert client.post(url, json=dict(event, version='old')).is_error
+    params = {'version': version}
+    assert client.get(url.replace('00', '01'), params=params).json() == []
+    assert client.get(url, params=params).json()[0]['note'] == 'Chờ phản hồi'
+    followup = dict(event, request_id=str(uuid.uuid4()), status='callback',
+                    callback='2099-10-20T08:30:00+07:00')
+    assert client.post(url, json=followup).status_code == 200
+    reopened = TestClient(create_app(bench)).get(url, params=params).json()
+    assert [item['status'] for item in reopened] == ['callback', 'waiting']
+    assert reopened[0]['callback'] == followup['callback']
+
+
 def test_financial_identities_and_scope(bench):
     overview = bench.overview()
     t = overview['unrestricted']

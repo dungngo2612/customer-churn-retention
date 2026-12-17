@@ -120,11 +120,12 @@ async function profile(id) {
           <p class="form-hint mt-2 mb-0">Duyệt đánh dấu trong phiên làm việc (hiển thị trên danh sách và được ghi lại khi Lưu chiến dịch); thao tác này không tự gửi ưu đãi cho khách hàng.</p>
         </section>
         ${r.net_value < 0 ? '<div class="callout profile-section">Gói này có giá trị ròng âm cho riêng khách, được chọn để tăng số khách giữ thêm kỳ vọng. Tổng kế hoạch vẫn không âm.</div>' : ''}
+        <section class="profile-section card" id="outreach" aria-label="Liên hệ khách hàng"></section>
         <section class="profile-section"><h3>Nhận định từ hồ sơ</h3>
           <p class="profile-assessment">${esc(a.assessment_summary)}</p>
           <ul class="note-list">${drivers.map(text => `<li>${esc(text)}</li>`).join('')}</ul>
         </section>
-        <details class="card compact-details profile-section" open><summary>${icon('target')} Dịch vụ gợi ý & kịch bản cuộc gọi <span class="chevron">${icon('down')}</span></summary>
+        <details class="card compact-details profile-section" id="call-details"><summary>${icon('target')} Dịch vụ gợi ý & kịch bản cuộc gọi <span class="chevron">${icon('down')}</span></summary>
           <div class="card-body"><p class="form-hint">Bản nháp dựa trên gói ${esc(r.action_code)} đang chọn. Nhân viên điều chỉnh theo chính sách và trao đổi thực tế.</p>
             <div class="advisory-script mb-3">${esc(a.call_script)}</div>
             ${a.extended_services.map(item => `<div class="callout mb-2"><strong>${esc(item.title)}</strong><br>${esc(item.description)}
@@ -135,6 +136,7 @@ async function profile(id) {
         ${profileRisk(d)}
         ${profileAttributes(d)}
       </div>`;
+    mountOutreach($('#outreach'), id, d);
     paintIcons($('#profile-content'));
     $('#profile-content [data-close-dialog]').focus();
   } catch (error) {
