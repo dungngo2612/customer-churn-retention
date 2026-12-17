@@ -32,7 +32,9 @@ function mountOutreach(root, id, detail) {
     <div id="compose" class="mt-3" hidden>
       <div id="mail-fields">
         <label class="form-label" for="test-mail">Email nhận thử</label>
-        <input class="form-control mb-2" id="test-mail" type="email" autocomplete="off" placeholder="Nhập email của bạn" maxlength="254" required>
+        <input class="form-control mb-2" id="test-mail" list="approved-emails" type="email" autocomplete="off" placeholder="Nhập hoặc chọn email" maxlength="254" required>
+        <datalist id="approved-emails"></datalist>
+        <select class="form-select mb-2" id="recipient-picker" aria-label="Chọn người nhận thử" hidden></select>
         <label class="form-label" for="mail-title">Tiêu đề</label>
         <input class="form-control mb-2" id="mail-title" maxlength="150" value="${esc(subject)}" required>
       </div>
@@ -49,7 +51,7 @@ function mountOutreach(root, id, detail) {
       <p class="form-hint" id="draft-hint"></p>
       <div id="mail-config" class="callout mb-2" hidden>
         <strong>Thiết lập gửi trực tiếp</strong>
-        <p class="mb-2">Tạo khóa gửi thư trên Resend. Điền RESEND_API_KEY và DEMO_EMAIL_TO trong tệp .env của dự án, lưu lại rồi kiểm tra. Dùng email đã đăng ký Resend.</p>
+        <p class="mb-2">Trong .env, điền GMAIL_SENDER và GMAIL_APP_PASSWORD để dùng Gmail, hoặc RESEND_API_KEY để gửi về email đăng ký Resend. Điền DEMO_EMAIL_TO cho người nhận. Gmail cho phép nhiều địa chỉ cách nhau bằng dấu phẩy.</p>
         <button type="button" class="btn btn-sm" id="reload-mail">Kiểm tra cấu hình</button>
       </div>
       <div role="status" id="draft-result"></div>
@@ -78,31 +80,41 @@ function mountOutreach(root, id, detail) {
   const channel=get('#channel'), outcome=get('#outcome'), when=get('#callback-time'), result=get('#contact-result');
   let mode, revision=0, requestId;
   const send=get('#direct-send'), config=get('#mail-config'), hint=get('#draft-hint');
-  let recipient='', sending=false, lastSubmission='';
+  let recipients=[], sending=false, lastSubmission='', provider='Resend';
+  const picker=get('#recipient-picker');
+  picker.onchange=()=>{mail.value=picker.value;clearPreview();updateSend();};
   const signature=()=>JSON.stringify([mail.value,title.value.trim(),draft.value.trim()]);
   function updateSend() {
     send.hidden=mode!=='email';
-    config.hidden=send.hidden || !!recipient;
-    send.disabled=sending || !recipient || mail.value!==recipient || lastSubmission===signature();
+    config.hidden=send.hidden || recipients.length>0;
+    send.disabled=sending || !recipients.includes(mail.value) || lastSubmission===signature();
     send.textContent=sending?'Đang gửi…':lastSubmission===signature()?'Đã gửi yêu cầu':'Gửi email thử';
     if (send.hidden) return;
-    hint.textContent=!recipient?'Chưa thiết lập gửi trực tiếp. Bạn vẫn có thể mở Gmail.':
-      mail.value!==recipient?'Chỉ gửi trực tiếp đến '+recipient+'. Với địa chỉ khác, hãy mở Gmail.':
-      'Thư thử có tiền tố [Demo]. Resend chỉ xử lý một lần nếu bạn gửi lại cùng nội dung cho hồ sơ này trong 24 giờ.';
+    hint.textContent=!recipients.length?'Chưa thiết lập gửi trực tiếp. Bạn vẫn có thể mở Gmail.':
+      !recipients.includes(mail.value)?'Chọn địa chỉ đã cấu hình để gửi trực tiếp.':
+      'Gửi qua '+provider+' đến một người nhận. Thư có tiền tố [Demo] và chống gửi trùng trong 24 giờ.';
   }
   async function configure() {
     try {
       const box=await api('/demo-email');
-      if (!mail.value || mail.value===recipient) mail.value=box.recipient;
-      recipient=box.recipient;
+      recipients=box.recipients || (box.recipient?[box.recipient]:[]);
+      provider=box.provider || 'Resend';
+      if (!mail.value || (recipients.length && !recipients.includes(mail.value))) mail.value=box.recipient;
+      picker.hidden=recipients.length<2;
+      picker.replaceChildren(...recipients.map(address=>new Option(address,address)));
+      picker.value=mail.value;
+      mail.hidden=!picker.hidden;
+      get('label[for^="recipient-"],label[for="test-mail"]').htmlFor=picker.hidden?'test-mail':'recipient-picker';
+      get('#approved-emails').replaceChildren(...recipients.map(address=>new Option(address,address)));
       updateSend();
-      if (!recipient) hint.textContent='Chưa tìm thấy cấu hình hợp lệ. Kiểm tra lại hai dòng trong .env.';
+      if (!recipients.length) hint.textContent='Chưa tìm thấy cấu hình hợp lệ. Kiểm tra lại .env.';
     } catch(error) { hint.textContent=error.message; }
   }
   get('#reload-mail').onclick=configure;
   send.onclick=async()=>{
     if (send.disabled || !mail.reportValidity() || !title.reportValidity() || !draft.reportValidity()) return;
-    if (!window.confirm('Gửi email thử đến '+recipient+'?\n\n[Demo] '+title.value+'\n\n'+draft.value)) return;
+    const recipient=mail.value;
+    if (!window.confirm('Gửi qua '+provider+' đến '+recipient+'?\n\n[Demo] '+title.value+'\n\n'+draft.value)) return;
     const submitted=signature();
     sending=true;
     updateSend();
@@ -112,7 +124,7 @@ function mountOutreach(root, id, detail) {
       lastSubmission=submitted;
       revision++;
       render(rows);
-      result.textContent='Resend đã tiếp nhận yêu cầu. Kiểm tra hộp thư và thư rác.';
+      result.textContent=provider+' đã tiếp nhận yêu cầu. Kiểm tra hộp thư và thư rác.';
     } catch(error) { result.textContent=error.message; }
     finally { sending=false;updateSend(); }
   };

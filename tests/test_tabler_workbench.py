@@ -33,7 +33,33 @@ def client(bench):
     return TestClient(create_app(bench))
 
 
+def test_gmail_only_sends_to_selected_address(bench, client, monkeypatch):
+    from unittest.mock import MagicMock
+    from churn_retention.entrypoints.tabler import demo_email
+    smtp = MagicMock()
+    monkeypatch.setattr(demo_email.smtplib, "SMTP_SSL", smtp)
+    monkeypatch.setenv("GMAIL_SENDER", "demo@gmail.com")
+    monkeypatch.setenv("GMAIL_APP_PASSWORD", "abcd efgh ijkl mnop")
+    monkeypatch.setenv("DEMO_EMAIL_TO", "first@example.invalid, second@example.invalid")
+    config = client.get('/api/demo-email').json()
+    assert config['provider'] == 'Gmail'
+    assert len(config['recipients']) == 2
+    url = '/api/customers/C%5B00%5D/demo-email'
+    body = dict(version=bench.overview()['version'], action_code='A3',
+                recipient='outside@example.invalid', subject='Hỗ trợ', text='Xin chào')
+    assert client.post(url, json=body).status_code == 403
+    smtp.assert_not_called()
+    body['recipient'] = config['recipients'][1]
+    assert client.post(url, json=body).status_code == 200
+    assert client.post(url, json=body).status_code == 409
+    sent = smtp.return_value.__enter__.return_value.send_message
+    sent.assert_called_once()
+    assert str(sent.call_args.args[0]['To']) == 'second@example.invalid'
+
+
 def test_direct_mail(bench, client, monkeypatch):
+    monkeypatch.delenv('GMAIL_SENDER', raising=False)
+    monkeypatch.delenv('GMAIL_APP_PASSWORD', raising=False)
     from churn_retention.entrypoints.tabler import demo_email
     monkeypatch.setenv("RESEND_API_KEY", "")
     monkeypatch.setenv("DEMO_EMAIL_TO", "")

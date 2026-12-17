@@ -114,7 +114,10 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
 
     @app.get("/api/demo-email")
     def demo_mailbox():
-        return {"recipient": settings(service.root)[1]}
+        _, addresses, sender = settings(service.root)
+        if sender:
+            return {"recipient": addresses[0], "recipients": addresses, "provider": "Gmail"}
+        return {"recipient": next(iter(addresses), "")}
 
     @app.post("/api/customers/{customer_id}/demo-email")
     def demo_delivery(customer_id: str, body: DemoEmail):
