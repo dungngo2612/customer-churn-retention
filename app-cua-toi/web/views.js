@@ -270,6 +270,11 @@ async function dataPage(token) {
       <span class="chevron">${icon('down')}</span></summary><div class="card-body">
       <p class="form-hint">Việc tải CSV mới ở trên đã tự động chạy dự báo cho ứng dụng. Mục này chỉ dùng khi cần ghi riêng lịch sử dự báo theo lô vào <code>predictions.db</code>.</p>
       <div class="d-flex flex-wrap gap-2">${button('Chạy và lưu dự báo','chart','data-run-job="false"',true)}${button('Chạy lại','history','data-run-job="true"')}</div></div><div id="jobs-list"></div></details>`;
+  if (o.public_demo) {
+    $('#upload-form').replaceWith(document.createTextNode('Bản demo chỉ dùng tệp mẫu. Phiên riêng sẽ hết hạn sau 60 phút không hoạt động hoặc khi máy chủ khởi động lại.'));
+    $('#jobs-details').remove();
+    return;
+  }
   const jobs = await api('/jobs');
   if (token === state.render) renderJobs(jobs);
 }

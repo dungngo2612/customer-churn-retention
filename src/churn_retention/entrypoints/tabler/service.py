@@ -92,7 +92,7 @@ def totals(frame: pd.DataFrame) -> dict:
 
 
 class Workbench:
-    def __init__(self, *, root: Path = ROOT, customers=None, predictions=None, repository=None):
+    def __init__(self, *, root: Path = ROOT, customers=None, predictions=None, repository=None, load_state=True):
         self.root = root
         self.lock = threading.RLock()
         self.repository = repository
@@ -110,7 +110,7 @@ class Workbench:
         self._rec = self._alloc = None
         self._approvals = {}
         self._comparison = None
-        if customers is None and self.state_file.is_file():
+        if load_state and customers is None and self.state_file.is_file():
             saved = json.loads(self.state_file.read_text(encoding="utf-8"))
             self.scenario = Scenario.model_validate(saved.get("scenario", {}))
             filename = saved.get("upload")

@@ -34,12 +34,13 @@ def csv_response(text, filename):
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
-def create_app(workbench: Workbench | None = None, web_root: Path | None = None):
+def create_app(workbench: Workbench | None = None, web_root: Path | None = None, *,
+               allowed_hosts=None, public=False):
     service = workbench or Workbench()
     web = web_root or ROOT / "app-cua-toi/web"
     app = FastAPI(title="Giữ chân khách hàng", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.workbench = service
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts or ["127.0.0.1", "localhost", "testserver"])
 
     @app.middleware("http")
     async def local_headers(request: Request, call_next):
@@ -73,11 +74,11 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
 
     @app.get("/api/overview")
     def overview():
-        return service.overview()
+        return {**service.overview(), "public_demo": public}
 
     @app.post("/api/scenario")
     def scenario(body: Scenario):
-        return service.update_scenario(body)
+        return {**service.update_scenario(body), "public_demo": public}
 
     def filters(search="", action="interventions", risk="all", contract="all",
                 internet="all", tech_support="all", payment="all", approval="all",
@@ -121,6 +122,8 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
 
     @app.get("/api/demo-email")
     def demo_mailbox(request: Request):
+        if public:
+            return {"recipient": "", "disabled": True}
         _, addresses, sender = settings(service.root)
         if sender:
             return {"recipient": addresses[0], "recipients": addresses, "provider": "Gmail",
@@ -129,6 +132,8 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
 
     @app.post("/api/customers/{customer_id}/demo-email")
     def demo_delivery(customer_id: str, body: DemoEmail, request: Request):
+        if public:
+            raise HTTPException(403, "Bản demo không gửi email thật.")
         local = (local_mail_client(request)
                  and request.headers.get("origin") == str(request.base_url).rstrip("/")
                  and request.headers.get("content-type", "").split(";")[0] == "application/json")
@@ -218,6 +223,8 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
 
     @app.post("/api/dataset")
     async def upload(file: UploadFile):
+        if public:
+            raise HTTPException(403, "Demo chỉ dùng dữ liệu mẫu.")
         content = await file.read(8 * 1024 * 1024 + 1)
         # Validation and inference are completed before changing the active dataset.
         from starlette.concurrency import run_in_threadpool
@@ -225,11 +232,15 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
 
     @app.get("/api/jobs")
     def jobs():
+        if public:
+            return []
         from churn_retention.adapters.task_queue.queue import SqliteTaskQueue
         return clean([j.to_dict() for j in SqliteTaskQueue(service.root / "data/task_queue.db").list_jobs(limit=10)])
 
     @app.post("/api/jobs")
     def run_job(force: bool = False):
+        if public:
+            raise HTTPException(403, "Tác vụ hệ thống đã tắt trong bản demo.")
         from churn_retention.adapters.task_queue.queue import SqliteTaskQueue
         from churn_retention.contracts.jobs.models import JobType, TaskJob
         from churn_retention.entrypoints.worker.worker import JobWorker, IdempotentPredictionStore

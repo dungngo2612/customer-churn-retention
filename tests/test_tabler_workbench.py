@@ -99,6 +99,27 @@ def test_direct_mail(bench, client, monkeypatch):
     assert calls[0][0]['to'] == [address]
 
 
+def test_public_demo_isolated(bench, monkeypatch):
+    from churn_retention.entrypoints.tabler.public_demo import create_demo
+    monkeypatch.setenv('GMAIL_SENDER', 'local@example.invalid')
+    app = create_demo(bench)
+    with TestClient(app) as first, TestClient(app) as second:
+        a = first.get('/api/overview').json()
+        assert a['public_demo']
+        assert first.get('/api/demo-email').json() == {'recipient': '', 'disabled': True}
+        for target in ('/api/jobs', '/api/dataset', '/api/customers/C%5B00%5D/demo-email'):
+            assert first.post(target).status_code == 403
+        scenario = dict(a['scenario'], budget=100)
+        changed = first.post('/api/scenario', json=scenario).json()
+        assert changed['scenario']['budget'] == 100
+        assert second.get('/api/overview').json()['scenario']['budget'] == 15000
+        assert first.get('/api/overview').json()['scenario']['budget'] == 100
+        record = dict(version=changed['version'], request_id=str(uuid.uuid4()), name='Session A')
+        assert first.post('/api/campaigns', json=record).is_success
+        assert len(first.get('/api/campaigns').json()) == 1
+        assert second.get('/api/campaigns').json() == []
+
+
 def test_contact_journal(bench, client):
     version = bench.overview()['version']
     url = '/api/customers/C%5B00%5D/contacts'

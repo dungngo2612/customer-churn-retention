@@ -76,6 +76,14 @@ function mountOutreach(root, id, detail) {
     <details class="mt-2" id="contact-log"><summary class="fw-semibold">Lịch sử liên hệ</summary><div></div></details>
   </div>`;
   const get = selector => root.querySelector(selector);
+  const demo=state.overview?.public_demo;
+  if (demo) {
+    get('#direct-send').hidden=true;
+    get('#mail-fields').hidden=true;
+    get('#gmail-open').hidden=true;
+    get('h3').textContent='Liên hệ mô phỏng';
+    get('#feedback .form-hint').textContent='Chỉ lưu trong phiên demo. Không nhập thông tin cá nhân.';
+  }
   const draft=get('#draft'), mail=get('#test-mail'), title=get('#mail-title'), preview=get('#draft-preview');
   const channel=get('#channel'), outcome=get('#outcome'), when=get('#callback-time'), result=get('#contact-result');
   let mode, revision=0, requestId;
@@ -85,6 +93,10 @@ function mountOutreach(root, id, detail) {
   picker.onchange=()=>{mail.value=picker.value;clearPreview();updateSend();};
   const signature=()=>JSON.stringify([mail.value,title.value.trim(),draft.value.trim()]);
   function updateSend() {
+    if (demo) {
+      hint.textContent='Bản demo chỉ cho xem và sao chép nội dung, không gửi thư thật.';
+      return;
+    }
     send.hidden=mode!=='email';
     config.hidden=send.hidden || recipients.length>0;
     const allowed=custom ? mail.validity.valid && mail.value.includes('.') : recipients.includes(mail.value);
@@ -153,15 +165,15 @@ function mountOutreach(root, id, detail) {
     mode=channel.value;
     clearPreview();
     get('#compose').hidden=false;
-    get('#mail-fields').hidden=get('#gmail-open').hidden=mode!=='email';
+    get('#mail-fields').hidden=get('#gmail-open').hidden=demo || mode!=='email';
     draft.rows=mode==='email'?8:4;
     draft.value=drafts[mode];
     get('#draft-hint').textContent=mode==='email'
       ? 'Dùng địa chỉ thử nghiệm. Gmail sẽ mở bản nháp để bạn kiểm tra và tự bấm Gửi. Web không lưu email.'
       : 'Sao chép nội dung và dán vào Zalo hoặc ứng dụng nhắn tin của bạn.';
     updateSend();
-    if (mode==='email') configure();
-    (mode==='email'?mail:draft).focus();
+    if (mode==='email' && !demo) configure();
+    (mode==='email' && !demo?mail:draft).focus();
   });
   get('#preview-text').onclick=()=>{
     preview.textContent=(mode==='email'?title.value+'\n\n':'')+draft.value;

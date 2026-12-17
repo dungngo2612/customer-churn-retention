@@ -155,6 +155,10 @@ function scenarioDialog(){
 let saveRequest=null;
 function saveDialog(){const o=state.overview,t=o.budgeted;saveRequest={request_id:crypto.randomUUID(),version:o.version};$('#campaign-name').value='';$('#campaign-name').placeholder=`VD: Giữ chân · ${money(o.scenario.budget)}…`;$('#campaign-error').hidden=true;$('#campaign-confirmation').innerHTML=`<div class="callout mb-3"><strong>${number(t.selected)} khách được chọn giữ chân</strong><br>${objectiveLabel(o.scenario.objective)} · Giữ thêm kỳ vọng ${number(t.expected_retained,2)} khách<br>Ngân sách ${money(o.scenario.budget)} · Chi phí ${money(t.cost,2)}<br>Giá trị ròng kỳ vọng ${money(t.net,2)}<br>Đã duyệt trong phiên hiện tại: ${number(o.approved_count||0)} khách</div>`;$('#campaign-dialog').showModal();}
 function updateChrome(){
+  if (state.overview?.public_demo) {
+    document.body.classList.add('classroom-demo');
+    $('.sidebar-note .nav-copy').textContent='Demo · Dữ liệu mẫu';
+  }
   const navPage=state.page==='campaigns'?'budget':state.page;
   $('#primary-nav').innerHTML=Object.entries(routes).filter(([key])=>!['data','campaigns'].includes(key)).map(([key,[label,ico]])=>
     `<a class="nav-link ${navPage===key?'active':''}" href="#/${key}" title="${label}" aria-label="${label}" ${navPage===key?'aria-current="page"':''}>
@@ -162,7 +166,7 @@ function updateChrome(){
   $('#topbar-section').textContent=routes[navPage][0];
   $('.sidebar-bottom .nav-link').classList.toggle('active',state.page==='data');
   $('#dataset-chip').textContent=state.overview?`${number(state.overview.rows)} hồ sơ · ${state.overview.dataset}`:'Đang nạp dữ liệu…';
-  document.title=routes[state.page][0]+' · demo-07 · Giữ chân khách hàng';paintIcons();
+  document.title=routes[state.page][0]+' · demo-08 · Giữ chân khách hàng';paintIcons();
 }
 function closeMobile(){document.documentElement.classList.remove('nav-open');$('#sidebar-backdrop').hidden=true;updateNavButton();}
 function updateNavButton(){const mobile=matchMedia('(max-width:900px)').matches,expanded=mobile?document.documentElement.classList.contains('nav-open'):document.documentElement.dataset.nav!=='collapsed';$('#sidebar').inert=mobile&&!expanded;const label=expanded?'Thu gọn menu':'Mở rộng menu';$('#nav-toggle').setAttribute('aria-expanded',String(expanded));$('#nav-toggle').setAttribute('aria-label',label);$('#nav-toggle').title=label;}
