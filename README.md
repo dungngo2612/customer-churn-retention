@@ -3,7 +3,7 @@
 **Customer Churn Prediction & Retention Optimization**<br>
 Nhóm 10 · Khoa học Dịch vụ · Trường Đại học Công nghệ, ĐHQGHN
 
-**[Mở web demo](https://web-production-0891993f.up.railway.app/#/overview)** · [Xem hồ sơ khách hàng](https://web-production-0891993f.up.railway.app/#/customers) · [So sánh phương án](https://web-production-0891993f.up.railway.app/#/budget) · [Chạy trên máy](#chạy-trên-máy)
+**[Mở web demo trên Railway](https://web-production-0891993f.up.railway.app/#/overview)** · [Danh sách khách hàng](https://web-production-0891993f.up.railway.app/#/customers) · [So sánh phương án](https://web-production-0891993f.up.railway.app/#/budget) · [Thử dữ liệu CSV](https://web-production-0891993f.up.railway.app/#/data)
 
 **Với ngân sách 15.000 USD, nhà mạng nên liên hệ với ai và đề xuất gói nào?** Hệ thống dự báo rủi ro rời bỏ của từng thuê bao, ước tính lợi ích của các gói phù hợp và lập danh sách chăm sóc trong giới hạn ngân sách. Người quản lý có thể đổi mục tiêu, lưu chiến dịch và xuất danh sách CSV.
 
@@ -31,17 +31,25 @@ Khi ưu tiên số khách giữ thêm, doanh nghiệp có thể giữ thêm kho�
 1. Vào **Khách hàng**, tìm `4132-KALRO` và mở hồ sơ. Với kịch bản ưu tiên giá trị ròng ở trên, CatBoost ước tính rủi ro rời bỏ là **84,6%**.
 2. Mở **Phân tích rủi ro chi tiết (SHAP)**. Thời gian sử dụng 4 tháng, cước 100,85 USD/tháng và hợp đồng theo tháng đều góp phần làm tăng điểm rủi ro. Nhân viên có thể hỏi khách về mức cước và nhu cầu cam kết dài hạn.
 3. Xem **gói A3** được phân bổ. Theo giả định của gói, rủi ro sau can thiệp còn **67,7%**. Lợi ích gộp 102,40 USD trừ chi phí 19 USD cho giá trị ròng kỳ vọng **83,40 USD**.
-4. Vào **Ngân sách & chiến dịch → So sánh hai chế độ ILP** để xem việc đổi mục tiêu ảnh hưởng thế nào đến cả danh sách.
+4. Trong **Liên hệ khách hàng**, mở **Soạn email** để xem trước nội dung tư vấn hoặc chọn **Kịch bản gọi**. Sau khi trao đổi, nhân viên có thể ghi nhận phản hồi vào lịch sử liên hệ.
+5. Vào **Ngân sách & chiến dịch → So sánh hai chế độ ILP** để xem việc đổi mục tiêu ảnh hưởng thế nào đến cả danh sách. Chọn **Lưu chiến dịch**, sau đó mở chiến dịch đã lưu và xuất CSV.
 
 | Gói A3 trong kế hoạch | Các yếu tố đóng góp vào dự báo |
 |:---:|:---:|
 | [![Chi tiết chi phí và lợi ích của A3](docs/images/ho-so.png)](docs/images/ho-so.png) | [![Giải thích bằng TreeSHAP cho thuê bao 4132-KALRO](docs/images/shap.png)](docs/images/shap.png) |
 
-**Web demo** (08) dùng phiên tạm, có thể kết thúc sau 60 phút không hoạt động hoặc khi máy chủ khởi động lại. Hãy dùng dữ liệu giả lập và xuất CSV nếu cần giữ kết quả. Mã nguồn trên nhánh `main` tương ứng bản 07 chạy trên máy cá nhân.
+## Dùng thử trên web
+
+Bản 08 chạy trên [Railway](https://web-production-0891993f.up.railway.app/#/overview). Mở link để thử ngay với bộ dữ liệu gốc. Mỗi trình duyệt có một phiên riêng.
+
+- **Thay đổi ngân sách** trong **Kịch bản kinh tế**, bấm **Áp dụng kịch bản** rồi đối chiếu số khách được chọn và giá trị ròng mới.
+- **Thử tệp khác** tại [Dữ liệu & thiết lập](https://web-production-0891993f.up.railway.app/#/data). Tải mẫu 100 hồ sơ, chọn tệp rồi bấm **Kiểm tra và áp dụng dữ liệu**. Web nhận CSV Telco UTF-8 tối đa 1 MB và 1.000 hồ sơ. Bấm **Khôi phục dữ liệu gốc** để trở về 7.043 hồ sơ.
+- **Lưu kết quả** bằng cách xuất CSV trước khi rời trang. Phiên có thể kết thúc sau 60 phút không hoạt động hoặc khi máy chủ khởi động lại. Chỉ dùng dữ liệu giả lập.
+- **Gửi email** qua Gmail API yêu cầu mở khóa bằng PIN và cấp quyền Google. Bản demo giới hạn tổng cộng 10 thư mỗi ngày.
 
 ## Từ dữ liệu đến quyết định
 
-`Python` · `CatBoost` · `TreeSHAP` · `SciPy / HiGHS` · `FastAPI` · `Tabler` · `SQLite`
+`Python` · `CatBoost` · `TreeSHAP` · `SciPy / HiGHS` · `FastAPI` · `Tabler` · `Docker` · `Railway`
 
 ```mermaid
 flowchart LR
@@ -99,7 +107,10 @@ Bộ giải HiGHS qua SciPy chọn tối đa một gói trả phí hợp lệ ch
 
 </details>
 
-## Chạy trên máy
+## Cài đặt và kiểm thử
+
+<details>
+<summary><strong>Chạy bản web trên máy cá nhân</strong></summary>
 
 Dùng Python 3.12–3.14. Kho mã đã có dữ liệu mẫu, mô hình CatBoost và các tài nguyên giao diện. Tải mã nguồn bằng Git.
 
@@ -116,8 +127,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe app-cua-toi/run-web.py --port 8507
 ```
 
-<details>
-<summary><strong>macOS và Linux</strong></summary>
+**macOS và Linux**
 
 ```bash
 python3 -m venv .venv
@@ -125,9 +135,16 @@ python3 -m venv .venv
 .venv/bin/python app-cua-toi/run-web.py --port 8507
 ```
 
-</details>
+Sau khi khởi động, mở [ứng dụng trên máy cá nhân](http://127.0.0.1:8507). Cổng mặc định là `8507`. Dùng `Ctrl+C` để dừng máy chủ.
 
-Mở [http://127.0.0.1:8507](http://127.0.0.1:8507) trong trình duyệt. Dùng `Ctrl+C` để dừng máy chủ. Trên máy cá nhân, chiến dịch được lưu trong SQLite tại `data/campaigns.db`.
+Ứng dụng dùng SQLite tích hợp trong Python. Khi bạn lưu chiến dịch hoặc ghi nhận phản hồi, ứng dụng tạo các tệp tương ứng trên máy.
+
+| Dữ liệu | Tệp SQLite | Mã xử lý |
+|---|---|---|
+| Chiến dịch | `data/campaigns.db` | [Lưu và truy xuất chiến dịch](src/churn_retention/entrypoints/tabler/service.py) |
+| Lịch sử liên hệ | `data/outreach.db` | [Ghi nhận phản hồi](src/churn_retention/entrypoints/tabler/outreach.py) |
+
+</details>
 
 <details>
 <summary><strong>Kiểm thử và cấu trúc mã nguồn</strong></summary>
@@ -148,7 +165,7 @@ python -m pytest -q tests/test_budget_ilp.py tests/test_budget_objectives.py tes
 | [artifacts/bundles](artifacts/bundles) | Mô hình, cấu hình và kết quả đánh giá |
 | [tests](tests) | Kiểm thử dữ liệu, mô hình, phân bổ và giao diện ứng dụng |
 
-[Hướng dẫn chạy ứng dụng desktop](app-cua-toi/README.md) · [Nguồn và giấy phép giao diện](app-cua-toi/THAM-KHAO.md)
+[Cấu hình triển khai Railway](docker/railway/README.md) · [Nguồn và giấy phép giao diện](app-cua-toi/THAM-KHAO.md)
 
 </details>
 
@@ -158,6 +175,6 @@ python -m pytest -q tests/test_budget_ilp.py tests/test_budget_objectives.py tes
 
 | Thành viên | Phần việc chính |
 |---|---|
-| Phí Quốc Cường | Mô hình kinh tế, tối ưu ngân sách, tích hợp và giao diện ứng dụng |
-| Ngô Quang Dũng | Huấn luyện, dự báo, giải thích mô hình và tích hợp hệ thống |
+| Phí Quốc Cường | Tích hợp hệ thống, mô hình kinh tế, tối ưu ngân sách, giao diện web và triển khai Railway |
+| Ngô Quang Dũng | Huấn luyện mô hình, dự báo rủi ro và giải thích kết quả bằng SHAP |
 | Trần Minh Hiếu | Xử lý dữ liệu, kiểm tra chất lượng và phân tích sai số |
