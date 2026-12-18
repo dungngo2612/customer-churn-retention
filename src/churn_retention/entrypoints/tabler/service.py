@@ -92,7 +92,7 @@ def totals(frame: pd.DataFrame) -> dict:
 
 
 class Workbench:
-    def __init__(self, *, root: Path = ROOT, customers=None, predictions=None, repository=None):
+    def __init__(self, *, root: Path = ROOT, customers=None, predictions=None, repository=None, load_state=True):
         self.root = root
         self.lock = threading.RLock()
         self.repository = repository
@@ -110,7 +110,7 @@ class Workbench:
         self._rec = self._alloc = None
         self._approvals = {}
         self._comparison = None
-        if customers is None and self.state_file.is_file():
+        if load_state and customers is None and self.state_file.is_file():
             saved = json.loads(self.state_file.read_text(encoding="utf-8"))
             self.scenario = Scenario.model_validate(saved.get("scenario", {}))
             filename = saved.get("upload")
@@ -193,6 +193,47 @@ class Workbench:
         temporary.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
         temporary.replace(self.state_file)
 
+    def demo_dataset(self, sample, content=None, name=""):
+        """Validate and calculate in isolation before switching this session."""
+        import copy
+        import csv
+        import re
+
+        candidate = copy.copy(self)
+        candidate._cache_key = None
+        candidate._approvals = {}
+        candidate.is_test_data = content is None
+        if content is None:
+            candidate.customers, candidate.predictions = sample.customers, sample.predictions
+            candidate.dataset_name = sample.dataset_name
+        else:
+            if not name.lower().endswith(".csv") or len(name) > 150 or "\x00" in name:
+                raise ValueError("Chọn tệp .csv có tên ngắn hơn 151 ký tự.")
+            try:
+                rows = csv.reader(io.StringIO(content.decode("utf-8-sig"), newline=""), strict=True)
+                header = next(rows, [])
+                if len(header) != len(sample.customers.columns) or set(header) != set(sample.customers.columns):
+                    raise ValueError("Cần đúng các cột Telco. Hãy tải CSV mẫu để đối chiếu.")
+                for i, row in enumerate(rows, 1):
+                    if i > 1000:
+                        raise ValueError("Bản demo hỗ trợ tối đa 1.000 hồ sơ mỗi tệp.")
+                    if len(row) != len(header) or any(len(v) > 128 or "\x00" in v for v in row):
+                        raise ValueError(f"Dòng {i+1} sai số cột hoặc có ô không hợp lệ.")
+            except (csv.Error, UnicodeDecodeError) as exc:
+                raise ValueError("Cần CSV UTF-8, phân cách bằng dấu phẩy.") from exc
+            frame = self.read_csv(content)
+            ids = frame["customerID"]
+            if ids.duplicated().any() or not ids.str.fullmatch(r"[\w.\[\]-]{1,64}", na=False).all() or ids.str.startswith(("-", ".")).any():
+                raise ValueError("Mã khách phải duy nhất, bắt đầu bằng chữ hoặc số và không chứa ký tự đặc biệt.")
+            if not ((frame["Churn"] == "No") & (frame["tenure"] > 0)).any():
+                raise ValueError("Cần ít nhất một khách chưa rời bỏ và đã sử dụng dịch vụ trên 0 tháng.")
+            candidate.customers = frame
+            candidate.predictions = self.predict(frame, self.predictor)
+            candidate.dataset_name = Path(name.replace("\\", "/")).name
+        result = candidate.overview()
+        self.__dict__.update(vars(candidate))
+        return result
+
     def upload(self, content: bytes, name: str):
         self.ensure_loaded()
         if len(content) > 8 * 1024 * 1024:
@@ -223,6 +264,7 @@ class Workbench:
                     objective=self.scenario.objective,
                 )
                 digest = hashlib.sha256(self.customers.to_csv(index=False).encode()).hexdigest()
+                self.dataset_digest = digest
                 self.version = hashlib.sha256((key + digest + self.model_version).encode()).hexdigest()[:20]
                 self._cache_key = key
                 self._comparison = None

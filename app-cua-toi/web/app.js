@@ -155,6 +155,10 @@ function scenarioDialog(){
 let saveRequest=null;
 function saveDialog(){const o=state.overview,t=o.budgeted;saveRequest={request_id:crypto.randomUUID(),version:o.version};$('#campaign-name').value='';$('#campaign-name').placeholder=`VD: Giữ chân · ${money(o.scenario.budget)}…`;$('#campaign-error').hidden=true;$('#campaign-confirmation').innerHTML=`<div class="callout mb-3"><strong>${number(t.selected)} khách được chọn giữ chân</strong><br>${objectiveLabel(o.scenario.objective)} · Giữ thêm kỳ vọng ${number(t.expected_retained,2)} khách<br>Ngân sách ${money(o.scenario.budget)} · Chi phí ${money(t.cost,2)}<br>Giá trị ròng kỳ vọng ${money(t.net,2)}<br>Đã duyệt trong phiên hiện tại: ${number(o.approved_count||0)} khách</div>`;$('#campaign-dialog').showModal();}
 function updateChrome(){
+  if (state.overview?.public_demo) {
+    document.body.classList.add('classroom-demo');
+    $('.sidebar-note .nav-copy').textContent=state.overview.is_test_data?'Demo · Dữ liệu mẫu':'Demo · CSV của bạn';
+  }
   const navPage=state.page==='campaigns'?'budget':state.page;
   $('#primary-nav').innerHTML=Object.entries(routes).filter(([key])=>!['data','campaigns'].includes(key)).map(([key,[label,ico]])=>
     `<a class="nav-link ${navPage===key?'active':''}" href="#/${key}" title="${label}" aria-label="${label}" ${navPage===key?'aria-current="page"':''}>
@@ -162,7 +166,7 @@ function updateChrome(){
   $('#topbar-section').textContent=routes[navPage][0];
   $('.sidebar-bottom .nav-link').classList.toggle('active',state.page==='data');
   $('#dataset-chip').textContent=state.overview?`${number(state.overview.rows)} hồ sơ · ${state.overview.dataset}`:'Đang nạp dữ liệu…';
-  document.title=routes[state.page][0]+' · demo-07 · Giữ chân khách hàng';paintIcons();
+  document.title=routes[state.page][0]+' · demo-08 · Giữ chân khách hàng';paintIcons();
 }
 function closeMobile(){document.documentElement.classList.remove('nav-open');$('#sidebar-backdrop').hidden=true;updateNavButton();}
 function updateNavButton(){const mobile=matchMedia('(max-width:900px)').matches,expanded=mobile?document.documentElement.classList.contains('nav-open'):document.documentElement.dataset.nav!=='collapsed';$('#sidebar').inert=mobile&&!expanded;const label=expanded?'Thu gọn menu':'Mở rộng menu';$('#nav-toggle').setAttribute('aria-expanded',String(expanded));$('#nav-toggle').setAttribute('aria-label',label);$('#nav-toggle').title=label;}
@@ -243,7 +247,13 @@ $('#campaign-form').addEventListener('submit',async event=>{
   try{const result=await post('/campaigns',{...saveRequest,name:$('#campaign-name').value.trim()});state.newCampaign=result.id;state.selectedCampaign=result.id;$('#campaign-dialog').close();toast('Đã lưu 1 chiến dịch. Các chiến dịch trước vẫn được giữ trong lịch sử.');if(state.page==='campaigns')await route();else location.hash='#/campaigns';}catch(e){err.textContent=e.message;err.hidden=false;err.focus();}finally{submit.disabled=false;submit.textContent=orig;}
 });
 document.addEventListener('submit',async event=>{
-  if(event.target.id!=='upload-form')return;event.preventDefault();const submit=$('button[type=submit]',event.target),err=$('#upload-error'),file=$('#dataset-file').files[0];if(!file)return;if(file.size>8*1024*1024){err.textContent='Tệp quá lớn. Vui lòng chọn CSV không quá 8 MB.';err.hidden=false;err.focus();return;}if(submit.disabled)return;const orig=submit.innerHTML;submit.disabled=true;submit.textContent='Đang kiểm tra…';err.hidden=true;
+  if(event.target.id!=='upload-form')return;
+  event.preventDefault();
+  const submit=$('button[type=submit]',event.target),err=$('#upload-error'),file=$('#dataset-file').files[0];
+  if(!file||submit.disabled)return;
+  const limit=state.overview.public_demo?1:8;
+  if(file.size>limit*1024*1024){err.textContent=`Tệp quá lớn. Vui lòng chọn CSV không quá ${limit} MB.`;err.hidden=false;err.focus();return;}
+  const orig=submit.innerHTML;submit.disabled=true;submit.textContent='Đang kiểm tra…';err.hidden=true;
   try{const body=new FormData();body.append('file',file);state.overview=await api('/dataset',{method:'POST',body});state.customer.page=1;toast('Đã kiểm tra và áp dụng dữ liệu mới.');await route();}catch(e){err.textContent=e.message;err.hidden=false;err.focus();}finally{submit.disabled=false;submit.innerHTML=orig;}
 });
 document.addEventListener('keydown',event=>{if(event.key==='Escape')closeMobile();});

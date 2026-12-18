@@ -3,6 +3,8 @@ mlflow.db
 artifacts/
 catboost_info/
 .git
+.env
+**/.env
 __pycache__
 **/__pycache__
 .venv

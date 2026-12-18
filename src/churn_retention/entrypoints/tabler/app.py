@@ -14,6 +14,9 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from churn_retention.modules.campaigns import use_cases as campaigns
 from .service import ROOT, Scenario, Workbench, clean
+from .outreach import ContactEvent, journal
+from .demo_email import DemoEmail, send_demo, settings
+from . import google_mail
 
 
 class SaveRequest(BaseModel):
@@ -32,12 +35,13 @@ def csv_response(text, filename):
                     headers={"Content-Disposition": f'attachment; filename="{filename}"'})
 
 
-def create_app(workbench: Workbench | None = None, web_root: Path | None = None):
+def create_app(workbench: Workbench | None = None, web_root: Path | None = None, *,
+               allowed_hosts=None, public=False, sample=None):
     service = workbench or Workbench()
     web = web_root or ROOT / "app-cua-toi/web"
     app = FastAPI(title="Giữ chân khách hàng", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.workbench = service
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts or ["127.0.0.1", "localhost", "testserver"])
 
     @app.middleware("http")
     async def local_headers(request: Request, call_next):
@@ -49,6 +53,14 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
         response.headers["Referrer-Policy"] = "no-referrer"
         response.headers["Cache-Control"] = "no-store" if request.url.path.startswith("/api/") else "no-cache"
         response.headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+        if public and request.url.path == "/":
+            policy = response.headers["Content-Security-Policy"]
+            response.headers["Content-Security-Policy"] = (
+                policy.replace("script-src 'self'", "script-src 'self' https://accounts.google.com/gsi/client")
+                .replace("connect-src 'self'", "connect-src 'self' https://accounts.google.com/gsi/")
+                .replace("style-src 'self'", "style-src 'self' https://accounts.google.com/gsi/style")
+                + "; frame-src https://accounts.google.com/gsi/")
+            response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         return response
 
     @app.exception_handler(ValueError)
@@ -71,11 +83,11 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
 
     @app.get("/api/overview")
     def overview():
-        return service.overview()
+        return {**service.overview(), "public_demo": public}
 
     @app.post("/api/scenario")
     def scenario(body: Scenario):
-        return service.update_scenario(body)
+        return {**service.update_scenario(body), "public_demo": public}
 
     def filters(search="", action="interventions", risk="all", contract="all",
                 internet="all", tech_support="all", payment="all", approval="all",
@@ -109,6 +121,55 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
     @app.get("/api/customers/{customer_id}")
     def customer_detail(customer_id: str):
         return service.customer_detail(customer_id)
+
+    def local_mail_client(request: Request):
+        return (request.client is not None
+                and request.client.host in ("127.0.0.1", "::1")
+                and request.url.hostname in ("127.0.0.1", "localhost")
+                and not any(h in request.headers for h in (
+                    "forwarded", "x-forwarded-for", "x-forwarded-host", "x-real-ip")))
+
+    if public:
+        @app.post("/api/mail/unlock")
+        def unlock_mail(request: Request, body: google_mail.Unlock):
+            return google_mail.unlock(service, request, body)
+
+        @app.post("/api/mail/lock")
+        def lock_mail(request: Request):
+            google_mail.check_origin(request)
+            service.mail_until = 0
+            return {"locked": True}
+
+        @app.post("/api/customers/{customer_id}/gmail")
+        def api_send(customer_id: str, request: Request, body: DemoEmail):
+            return google_mail.send(service, customer_id, request, body)
+
+    @app.get("/api/demo-email")
+    def demo_mailbox(request: Request):
+        if public:
+            return {"recipient": "", "disabled": True}
+        _, addresses, sender = settings(service.root)
+        if sender:
+            return {"recipient": addresses[0], "recipients": addresses, "provider": "Gmail",
+                    "custom": local_mail_client(request)}
+        return {"recipient": next(iter(addresses), "")}
+
+    @app.post("/api/customers/{customer_id}/demo-email")
+    def demo_delivery(customer_id: str, body: DemoEmail, request: Request):
+        if public:
+            raise HTTPException(403, "Bản demo không gửi email thật.")
+        local = (local_mail_client(request)
+                 and request.headers.get("origin") == str(request.base_url).rstrip("/")
+                 and request.headers.get("content-type", "").split(";")[0] == "application/json")
+        return send_demo(service, customer_id, body, local=local)
+
+    @app.get("/api/customers/{customer_id}/contacts")
+    def contact_history(customer_id: str, version: str):
+        return journal(service, customer_id, version)
+
+    @app.post("/api/customers/{customer_id}/contacts")
+    def record_contact(customer_id: str, body: ContactEvent):
+        return journal(service, customer_id, body.version, body)
 
     @app.post("/api/customers/{customer_id}/approve")
     def approve(customer_id: str, body: VersionRequest):
@@ -184,20 +245,40 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None)
         content = campaigns.export_campaign_csv(campaign_id, repository=service.repo())
         return csv_response(content, "chien-dich-" + campaign_id[:8] + ".csv")
 
+    if public and sample is not None:
+        @app.get("/api/dataset/sample")
+        def sample_csv():
+            return csv_response(sample.customers.head(100).to_csv(index=False), "telco-100.csv")
+
+        @app.post("/api/dataset/reset")
+        def restore_sample():
+            return {**service.demo_dataset(sample), "public_demo": True}
+
     @app.post("/api/dataset")
     async def upload(file: UploadFile):
-        content = await file.read(8 * 1024 * 1024 + 1)
+        content = await file.read((1 if public else 8) * 1024 * 1024 + 1)
         # Validation and inference are completed before changing the active dataset.
         from starlette.concurrency import run_in_threadpool
+        if public:
+            if sample is None:
+                raise HTTPException(403, "Cần phiên dùng thử riêng.")
+            if len(content) > 1024 * 1024:
+                raise HTTPException(413, "CSV tối đa 1 MB.")
+            result = await run_in_threadpool(service.demo_dataset, sample, content, file.filename or "")
+            return {**result, "public_demo": True}
         return await run_in_threadpool(service.upload, content, file.filename or "khach-hang.csv")
 
     @app.get("/api/jobs")
     def jobs():
+        if public:
+            return []
         from churn_retention.adapters.task_queue.queue import SqliteTaskQueue
         return clean([j.to_dict() for j in SqliteTaskQueue(service.root / "data/task_queue.db").list_jobs(limit=10)])
 
     @app.post("/api/jobs")
     def run_job(force: bool = False):
+        if public:
+            raise HTTPException(403, "Tác vụ hệ thống đã tắt trong bản demo.")
         from churn_retention.adapters.task_queue.queue import SqliteTaskQueue
         from churn_retention.contracts.jobs.models import JobType, TaskJob
         from churn_retention.entrypoints.worker.worker import JobWorker, IdempotentPredictionStore

@@ -33,6 +33,157 @@ def client(bench):
     return TestClient(create_app(bench))
 
 
+def test_gmail_only_sends_to_selected_address(bench, client, monkeypatch):
+    from unittest.mock import MagicMock
+    from churn_retention.entrypoints.tabler import demo_email
+    smtp = MagicMock()
+    monkeypatch.setattr(demo_email.smtplib, "SMTP_SSL", smtp)
+    monkeypatch.setenv("GMAIL_SENDER", "demo@gmail.com")
+    monkeypatch.setenv("GMAIL_APP_PASSWORD", "abcd efgh ijkl mnop")
+    monkeypatch.setenv("DEMO_EMAIL_TO", "first@example.invalid, second@example.invalid")
+    config = client.get('/api/demo-email').json()
+    assert config['provider'] == 'Gmail'
+    assert len(config['recipients']) == 2
+    url = '/api/customers/C%5B00%5D/demo-email'
+    body = dict(version=bench.overview()['version'], action_code='A3',
+                recipient='outside@example.invalid', subject='Hỗ trợ', text='Xin chào')
+    assert client.post(url, json=body).status_code == 403
+    smtp.assert_not_called()
+    body['recipient'] = config['recipients'][1]
+    assert client.post(url, json=body).status_code == 200
+    assert client.post(url, json=body).status_code == 409
+    sent = smtp.return_value.__enter__.return_value.send_message
+    sent.assert_called_once()
+    assert str(sent.call_args.args[0]['To']) == 'second@example.invalid'
+    local = TestClient(client.app, base_url="http://localhost:8508", client=("127.0.0.1", 45678))
+    assert local.get('/api/demo-email').json()['custom']
+    headers = {'Origin': 'http://localhost:8508'}
+    body['recipient'] = 'another@example.invalid'
+    assert local.post(url, json=body).status_code == 403
+    assert local.post(url, json=body, headers={**headers, 'X-Forwarded-For':'192.0.2.5'}).status_code == 403
+    assert local.post(url, json=dict(body, recipient='a@b.com,c@d.com'), headers=headers).is_error
+    assert local.post(url, json=body, headers=headers).status_code == 200
+    assert sent.call_count == 2
+    assert str(sent.call_args.args[0]['To']) == body['recipient']
+
+
+def test_direct_mail(bench, client, monkeypatch):
+    monkeypatch.delenv('GMAIL_SENDER', raising=False)
+    monkeypatch.delenv('GMAIL_APP_PASSWORD', raising=False)
+    from churn_retention.entrypoints.tabler import demo_email
+    monkeypatch.setenv("RESEND_API_KEY", "")
+    monkeypatch.setenv("DEMO_EMAIL_TO", "")
+    url = '/api/customers/C%5B00%5D/demo-email'
+    address = 'demo@example.invalid'
+    body = dict(version=bench.overview()['version'], action_code='A3', recipient=address,
+                subject='Tư vấn', text='Chào bạn')
+    calls = []
+    receipt = uuid.uuid4()
+
+    def mock_delivery(key, payload, token):
+        calls.append((payload, token))
+        return receipt
+
+    monkeypatch.setattr(demo_email, 'deliver', mock_delivery)
+    assert client.post(url, json=body).status_code == 403
+    (bench.root / '.env').write_text(f'RESEND_API_KEY=re_test\nDEMO_EMAIL_TO={address}\n')
+    assert client.get('/api/demo-email').json() == {'recipient': address}
+    for fields in [dict(recipient='other@example.invalid'), dict(action_code='A1'),
+                   dict(version='old'), dict(subject='a\nb'), dict(text='  ')]:
+        assert client.post(url, json={**body, **fields}).is_error
+    assert not calls
+    for _ in range(2):
+        rows = client.post(url, json=body).json()
+        assert len(rows) == 1 and rows[0]['status'] == 'waiting'
+    assert calls[0] == calls[1]
+    assert calls[0][0]['to'] == [address]
+
+
+def test_classroom_mail(bench, monkeypatch, tmp_path):
+    import hashlib
+    from churn_retention.entrypoints.tabler import google_mail
+    from churn_retention.entrypoints.tabler.public_demo import create_demo
+    monkeypatch.setenv('RAILWAY_VOLUME_MOUNT_PATH', str(tmp_path))
+    monkeypatch.setenv('MAIL_PIN_DIGEST', hashlib.sha256(b'1234567890').hexdigest())
+    monkeypatch.setattr(google_mail, 'today', lambda: '2026-12-18')
+    calls = []
+    def fake(token, mail):
+        calls.append(mail.subject)
+        return 200 if mail.subject != 'invalid' else 401
+    monkeypatch.setattr(google_mail, 'transmit', fake)
+    app = create_demo(bench)
+    headers = {'origin':'http://testserver', 'authorization':'Bearer fake-for-testing'}
+    with TestClient(app, headers=headers) as a, TestClient(app, headers=headers) as b:
+        version = a.get('/api/overview').json()['version']
+        path = '/api/customers/C%5B00%5D/gmail'
+        body = dict(version=version, action_code='A3', recipient='demo@example.invalid',
+                    subject='check', text='Chào bạn')
+        credentials = dict(pin='1234567890', client_id='sample.apps.googleusercontent.com')
+        unlock = '/api/mail/unlock'
+        assert a.post(unlock, json={'pin':'0'}).status_code == 403
+        assert a.post(unlock, json=credentials).json()['remaining'] == 10
+        assert b.post(path, json=body).status_code == 403
+        assert a.post(path, json=dict(body,subject='invalid')).status_code == 502
+        assert a.post(path, json=body).json()['remaining'] == 9
+        assert a.post(path, json=body).status_code == 409
+        assert b.post(unlock, json={'pin':credentials['pin']}).json()['remaining'] == 9
+        for i in range(9):
+            assert b.post(path, json=dict(body,subject=str(i))).json()['remaining'] == 8-i
+        assert a.post(path, json=dict(body,subject='11')).status_code == 429
+        assert len(calls) == 11
+        monkeypatch.setattr(google_mail, 'today', lambda: '2026-12-19')
+        assert a.post(path, json=body).json()['remaining'] == 9
+        assert a.post('/api/mail/lock',json={}).is_success
+        assert a.post(path, json=body).status_code == 403
+        for _ in range(5):
+            assert a.post(unlock, json={'pin':'0'}).status_code == 403
+        assert a.post(unlock, json=credentials).status_code == 429
+
+
+def test_public_demo_isolated(bench, monkeypatch):
+    from churn_retention.entrypoints.tabler.public_demo import create_demo
+    monkeypatch.setenv('GMAIL_SENDER', 'local@example.invalid')
+    app = create_demo(bench)
+    with TestClient(app) as first, TestClient(app) as second:
+        a = first.get('/api/overview').json()
+        assert a['public_demo']
+        assert first.get('/api/demo-email').json() == {'recipient': '', 'disabled': True}
+        for target in ('/api/jobs', '/api/customers/C%5B00%5D/demo-email'):
+            assert first.post(target).status_code == 403
+        scenario = dict(a['scenario'], budget=100)
+        changed = first.post('/api/scenario', json=scenario).json()
+        assert changed['scenario']['budget'] == 100
+        assert second.get('/api/overview').json()['scenario']['budget'] == 15000
+        assert first.get('/api/overview').json()['scenario']['budget'] == 100
+        record = dict(version=changed['version'], request_id=str(uuid.uuid4()), name='Session A')
+        assert first.post('/api/campaigns', json=record).is_success
+        assert len(first.get('/api/campaigns').json()) == 1
+        assert second.get('/api/campaigns').json() == []
+
+
+def test_contact_journal(bench, client):
+    version = bench.overview()['version']
+    url = '/api/customers/C%5B00%5D/contacts'
+    event = dict(request_id=str(uuid.uuid4()), version=version, action_code='A3',
+                 channel='phone', status='waiting', note='Chờ phản hồi')
+    for _ in range(2):
+        response = client.post(url, json=event)
+        assert response.status_code == 200, response.text
+        assert len(response.json()) == 1
+    assert client.post(url, json=dict(event, status='callback')).is_error
+    assert client.post(url, json=dict(event, action_code='A2')).is_error
+    assert client.post(url, json=dict(event, version='old')).is_error
+    params = {'version': version}
+    assert client.get(url.replace('00', '01'), params=params).json() == []
+    assert client.get(url, params=params).json()[0]['note'] == 'Chờ phản hồi'
+    followup = dict(event, request_id=str(uuid.uuid4()), status='callback',
+                    callback='2099-10-20T08:30:00+07:00')
+    assert client.post(url, json=followup).status_code == 200
+    reopened = TestClient(create_app(bench)).get(url, params=params).json()
+    assert [item['status'] for item in reopened] == ['callback', 'waiting']
+    assert reopened[0]['callback'] == followup['callback']
+
+
 def test_financial_identities_and_scope(bench):
     overview = bench.overview()
     t = overview['unrestricted']
@@ -129,6 +280,29 @@ def test_invalid_action_codes_rejected_before_mutation(client):
     body['actions'][1]['code'] = 'A1'
     assert client.post('/api/scenario', json=body).status_code == 422
     assert client.get('/api/overview').json()['scenario'] == Scenario().model_dump()
+
+
+def test_public_csv_session(bench):
+    from churn_retention.entrypoints.tabler.public_demo import create_demo
+    class Predictor:
+        def predict_batch(self, features, customer_ids):
+            return [.7] * len(customer_ids)
+    bench.predictor = Predictor()
+    app = create_demo(bench)
+    with TestClient(app) as a, TestClient(app) as b:
+        def send(content):
+            return a.post('/api/dataset', files={'file': ('demo.csv', content, 'text/csv')})
+        sample = a.get('/api/dataset/sample').content
+        assert send(sample).is_success
+        result = send(bench.customers.head(3).to_csv(index=False)).json()
+        assert result['public_demo'] and result['rows'] == 3 and not result['is_test_data']
+        assert b.get('/api/overview').json()['rows'] == 23
+        assert send(b'x' * (1024**2 + 1)).status_code == 413
+        assert send(b'bad').status_code == 422
+        assert '1.000' in send(pd.concat([bench.customers]*44).to_csv(index=False)).json()['detail']
+        assert a.get('/api/overview').json()['rows'] == 3
+        restored = a.post('/api/dataset/reset').json()
+        assert restored['rows'] == 23 and restored['is_test_data'] and restored['public_demo']
 
 
 def test_bad_upload_does_not_replace_data(client):
