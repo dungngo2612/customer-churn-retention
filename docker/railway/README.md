@@ -4,7 +4,7 @@
 
 Dịch vụ web dùng một tiến trình và một replica. Từng trình duyệt có một phiên tạm. Tab cùng trình duyệt thường dùng chung cookie. Sau 60 phút không gọi API hoặc khi máy chủ khởi động lại, phiên có thể mất. Chỉ dùng dữ liệu mẫu và ghi chú giả lập. Không nhập thông tin thật.
 
-Không đưa .env, mật khẩu Gmail, kho dữ liệu cục bộ hay tệp riêng lên Railway. Chế độ demo chặn SMTP, thay CSV và chạy tác vụ nền. Quản trị viên dùng PIN và [Gmail API](GMAIL.md). Chỉ chia sẻ link với lớp. Giới hạn 40 phiên đang hoạt động. Gói Railway giới hạn tài nguyên, không bảo đảm 40 người thao tác đồng thời.
+Không đưa .env, mật khẩu Gmail, kho dữ liệu cục bộ hay tệp riêng lên Railway. Chế độ demo chặn SMTP và tác vụ nền. Mỗi phiên có thể nhập CSV Telco giả lập tối đa 1 MB và 1.000 hồ sơ, tải mẫu 100 hồ sơ và khôi phục bộ gốc. Quản trị viên dùng PIN và [Gmail API](GMAIL.md). Chỉ chia sẻ link với lớp. Giới hạn 40 phiên đang hoạt động. Gói Railway giới hạn tài nguyên, không bảo đảm 40 người thao tác đồng thời.
 
 ## Cập nhật thủ công từ PowerShell tại gốc dự án
 

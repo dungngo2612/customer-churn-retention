@@ -24,7 +24,7 @@ def create_demo(source=None):
     sessions = OrderedDict()
     gate = asyncio.Lock()
     base = source or Workbench(load_state=False)
-    # Load the bundled data once. Clients never choose a file or model.
+    # Share the immutable sample and model. Imported frames belong to one session.
     def new_session():
         base.ensure_loaded()
         folder = tempfile.TemporaryDirectory(prefix="retention-")
@@ -34,7 +34,7 @@ def create_demo(source=None):
         work.customers, work.predictions = base.customers, base.predictions
         work.predictor, work.model_version = base.predictor, base.model_version
         work.dataset_name, work.is_test_data = base.dataset_name, True
-        return work, create_app(work, allowed_hosts=allowed, public=True), folder
+        return work, create_app(work, allowed_hosts=allowed, public=True, sample=base), folder
 
     @demo.get("/api/health")
     def health():
@@ -50,14 +50,15 @@ def create_demo(source=None):
         if path == "/" or path.startswith("/assets/"):
             return await call_next(request)
         if request.method not in ("GET", "HEAD"):
-            if path not in ("/api/scenario", "/api/campaigns", "/api/mail/unlock", "/api/mail/lock") and not (
+            if path not in ("/api/dataset", "/api/dataset/reset", "/api/scenario", "/api/campaigns", "/api/mail/unlock", "/api/mail/lock") and not (
                 path.startswith("/api/customers/") and path.endswith(("/approve", "/contacts", "/gmail"))
                 or path.startswith("/api/campaigns/") and path.endswith("/export")
             ):
                 return JSONResponse({"detail": "Tính năng chỉ có trên máy cá nhân."}, status_code=403)
             length = request.headers.get("content-length", "0")
-            if not length.isdigit() or int(length) > 16384 or "transfer-encoding" in request.headers:
-                return PlainTextResponse("Payload too large", status_code=413)
+            limit = 1024 * 1024 + 16384 if path == "/api/dataset" else 16384
+            if len(length) > 10 or not length.isdigit() or int(length) > limit or "transfer-encoding" in request.headers:
+                return JSONResponse({"detail": "Yêu cầu quá lớn. CSV tối đa 1 MB."}, status_code=413)
         # One solver at a time. Keep large calculation caches for only two visitors.
         async with gate:
             now = time.monotonic()

@@ -36,7 +36,7 @@ def csv_response(text, filename):
 
 
 def create_app(workbench: Workbench | None = None, web_root: Path | None = None, *,
-               allowed_hosts=None, public=False):
+               allowed_hosts=None, public=False, sample=None):
     service = workbench or Workbench()
     web = web_root or ROOT / "app-cua-toi/web"
     app = FastAPI(title="Giữ chân khách hàng", docs_url=None, redoc_url=None, openapi_url=None)
@@ -245,13 +245,27 @@ def create_app(workbench: Workbench | None = None, web_root: Path | None = None,
         content = campaigns.export_campaign_csv(campaign_id, repository=service.repo())
         return csv_response(content, "chien-dich-" + campaign_id[:8] + ".csv")
 
+    if public and sample is not None:
+        @app.get("/api/dataset/sample")
+        def sample_csv():
+            return csv_response(sample.customers.head(100).to_csv(index=False), "telco-100.csv")
+
+        @app.post("/api/dataset/reset")
+        def restore_sample():
+            return {**service.demo_dataset(sample), "public_demo": True}
+
     @app.post("/api/dataset")
     async def upload(file: UploadFile):
-        if public:
-            raise HTTPException(403, "Demo chỉ dùng dữ liệu mẫu.")
-        content = await file.read(8 * 1024 * 1024 + 1)
+        content = await file.read((1 if public else 8) * 1024 * 1024 + 1)
         # Validation and inference are completed before changing the active dataset.
         from starlette.concurrency import run_in_threadpool
+        if public:
+            if sample is None:
+                raise HTTPException(403, "Cần phiên dùng thử riêng.")
+            if len(content) > 1024 * 1024:
+                raise HTTPException(413, "CSV tối đa 1 MB.")
+            result = await run_in_threadpool(service.demo_dataset, sample, content, file.filename or "")
+            return {**result, "public_demo": True}
         return await run_in_threadpool(service.upload, content, file.filename or "khach-hang.csv")
 
     @app.get("/api/jobs")

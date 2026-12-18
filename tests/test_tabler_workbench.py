@@ -148,7 +148,7 @@ def test_public_demo_isolated(bench, monkeypatch):
         a = first.get('/api/overview').json()
         assert a['public_demo']
         assert first.get('/api/demo-email').json() == {'recipient': '', 'disabled': True}
-        for target in ('/api/jobs', '/api/dataset', '/api/customers/C%5B00%5D/demo-email'):
+        for target in ('/api/jobs', '/api/customers/C%5B00%5D/demo-email'):
             assert first.post(target).status_code == 403
         scenario = dict(a['scenario'], budget=100)
         changed = first.post('/api/scenario', json=scenario).json()
@@ -280,6 +280,29 @@ def test_invalid_action_codes_rejected_before_mutation(client):
     body['actions'][1]['code'] = 'A1'
     assert client.post('/api/scenario', json=body).status_code == 422
     assert client.get('/api/overview').json()['scenario'] == Scenario().model_dump()
+
+
+def test_public_csv_session(bench):
+    from churn_retention.entrypoints.tabler.public_demo import create_demo
+    class Predictor:
+        def predict_batch(self, features, customer_ids):
+            return [.7] * len(customer_ids)
+    bench.predictor = Predictor()
+    app = create_demo(bench)
+    with TestClient(app) as a, TestClient(app) as b:
+        def send(content):
+            return a.post('/api/dataset', files={'file': ('demo.csv', content, 'text/csv')})
+        sample = a.get('/api/dataset/sample').content
+        assert send(sample).is_success
+        result = send(bench.customers.head(3).to_csv(index=False)).json()
+        assert result['public_demo'] and result['rows'] == 3 and not result['is_test_data']
+        assert b.get('/api/overview').json()['rows'] == 23
+        assert send(b'x' * (1024**2 + 1)).status_code == 413
+        assert send(b'bad').status_code == 422
+        assert '1.000' in send(pd.concat([bench.customers]*44).to_csv(index=False)).json()['detail']
+        assert a.get('/api/overview').json()['rows'] == 3
+        restored = a.post('/api/dataset/reset').json()
+        assert restored['rows'] == 23 and restored['is_test_data'] and restored['public_demo']
 
 
 def test_bad_upload_does_not_replace_data(client):

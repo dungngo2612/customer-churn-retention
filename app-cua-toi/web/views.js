@@ -256,7 +256,7 @@ async function dataPage(token) {
         <p class="form-hint mt-2" id="file-hint">Tối đa 8 MB, cùng cấu trúc với dữ liệu hiện tại. App kiểm tra tệp, tự động dự báo rồi tính lại toàn bộ kế hoạch. Chiến dịch đã lưu vẫn được giữ.</p>
         ${button('Kiểm tra và áp dụng dữ liệu','upload','type="submit" disabled',true)}
         <div id="upload-error" class="form-error" role="alert" tabindex="-1" hidden></div></form></div>`) +
-    card('Kịch bản đang áp dụng','Các tham số này được giữ khi bạn tắt và mở lại app.',
+    card('Kịch bản đang áp dụng',o.public_demo?'Các tham số áp dụng cho phiên dùng thử này.':'Các tham số này được giữ khi bạn tắt và mở lại app.',
     `<div class="card-body"><dl>
       <div class="detail-row"><dt>Mục tiêu tối ưu</dt><dd>${esc(objectiveLabel(o.scenario.objective))}</dd></div>
       <div class="detail-row"><dt>Biên lợi nhuận</dt><dd>${percent(o.scenario.margin)}</dd></div>
@@ -271,7 +271,20 @@ async function dataPage(token) {
       <p class="form-hint">Việc tải CSV mới ở trên đã tự động chạy dự báo cho ứng dụng. Mục này chỉ dùng khi cần ghi riêng lịch sử dự báo theo lô vào <code>predictions.db</code>.</p>
       <div class="d-flex flex-wrap gap-2">${button('Chạy và lưu dự báo','chart','data-run-job="false"',true)}${button('Chạy lại','history','data-run-job="true"')}</div></div><div id="jobs-list"></div></details>`;
   if (o.public_demo) {
-    $('#upload-form').replaceWith(document.createTextNode('Bản demo chỉ dùng tệp mẫu. Phiên riêng sẽ hết hạn sau 60 phút không hoạt động hoặc khi máy chủ khởi động lại.'));
+    $('#file-hint').textContent='CSV Telco UTF-8 · Tối đa 1 MB và 1.000 hồ sơ. Chỉ dùng dữ liệu giả lập. Phiên riêng sẽ hết hạn sau 60 phút không hoạt động hoặc khi máy chủ khởi động lại.';
+    $('#upload-form').insertAdjacentHTML('beforebegin',`<div class="mb-3"><a href="/api/dataset/sample" download>Tải CSV mẫu (100 hồ sơ)</a></div>`);
+    if (!o.is_test_data) {
+      $('#upload-form').insertAdjacentHTML('afterend','<button type="button" class="btn mt-3" id="restore-sample">Khôi phục dữ liệu gốc (7.043 hồ sơ)</button>');
+      $('#restore-sample').onclick=async function(){
+        this.disabled=true;
+        try {
+          state.overview=await post('/dataset/reset',{});
+          state.customer.page=1;
+          await route();
+          toast('Đã khôi phục dữ liệu gốc.');
+        } catch(e) {this.disabled=false;toast(e.message);}
+      };
+    }
     $('#jobs-details').remove();
     return;
   }
